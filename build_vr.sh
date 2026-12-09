@@ -44,6 +44,13 @@ if printf '%s' "$repo_root" | LC_ALL=C grep -q '[^[:print:]]'; then
     build_base="/tmp/lite_vr_build_${workspace_key:0:12}"
     echo "Non-ASCII workspace path: building under $build_base"
 fi
+# 括号、空格等 shell 特殊字符会破坏 ament 在构建期生成的 shell 命令（报
+# `Syntax error: "(" unexpected`）。这类路径无法通过搬构建目录解决，直接提示改名。
+if printf '%s' "$repo_root" | grep -qE '[() ]'; then
+    echo "错误：仓库路径含括号或空格（例如 …dl-OK(1)），ROS/ament 构建不支持。" >&2
+    echo "请把目录改名/移动为不含这些字符的路径（去掉 (1)），再重新运行 ./start_vr.sh。" >&2
+    exit 1
+fi
 exec "$vr_python" -m colcon --log-base log-vr build \
     --base-paths bar_teleop dependencies \
     --build-base "$build_base" --install-base install-vr --symlink-install \
