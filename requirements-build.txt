@@ -1,0 +1,23 @@
+# Python dependencies that must be installed into the active BAR ROS 2 Python
+# environment when building this workspace with a conda Python.
+#
+# Usage from the workspace root:
+#
+#   conda activate bar_ros2
+#   python3 -m pip install -r src/bar_ros2/requirements-build.txt
+#
+# These mirror the ROS 2 Jazzy Ubuntu package versions where compatibility
+# matters. In particular, ROS 2 Jazzy's rosidl_adapter still uses the EmPy 3
+# API exposed by python3-empy 3.3.4.
+#
+# Keep exact pins for reproducible robot / field setup. Relax or update these
+# only after validating the Lite build and launch workflow against the new set.
+colcon-common-extensions==0.3.0
+catkin_pkg==1.1.0
+empy==3.3.4
+jinja2==3.1.2
+lark==1.1.9
+numpy>=1.24
+# VR pose conversion/filtering also runs in the active ROS Python environment.
+scipy>=1.11
+typeguard==4.1.5

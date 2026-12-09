@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+from bar_teleop_ik.ik_solver import main
+
+if __name__ == '__main__':
+    main()

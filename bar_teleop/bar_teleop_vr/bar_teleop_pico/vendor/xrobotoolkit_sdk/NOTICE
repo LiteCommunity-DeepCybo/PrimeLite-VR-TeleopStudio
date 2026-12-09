@@ -1,0 +1,9 @@
+Minimal native SDK binding adapted from XR Robotics (MIT, Copyright 2025).
+Pinned source: TeamLite-DeepCybo/Lite-teleop, pico4ultra-v3,
+commit 29a859e6fe2746e04ab7b47ce63129015e772f4f,
+deps/xrobotoolkit_sdk/bindings/py_bindings.cpp and include/.
+Modifications: one atomic get_snapshot API; per-side pose timestamps and receipt
+ages; disconnect invalidation; strict pose parsing; optional explicit tracking
+flags; dropped unrelated body/hand/motion APIs; minimal setuptools build.
+Native SDK library and PC-Service are NOT included.
+nlohmann/json headers retain their original MIT copyright/license notices.

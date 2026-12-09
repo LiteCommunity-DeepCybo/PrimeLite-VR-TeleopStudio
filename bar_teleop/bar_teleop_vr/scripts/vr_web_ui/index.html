@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="vr-console-token" content="__VR_TOKEN__">
+<meta name="color-scheme" content="light">
+<title>设备接入 · 小卓Prime Lite 具身智能教育机器人操作台</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="console.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#work">跳到工作区</a>
+<noscript><p class="noscript">本页面需要启用 JavaScript 才能连接本机 VR 控制台。</p></noscript>
+<header class="masthead">
+  <div class="corporate-logo"><img src="/assets/deepcybo.png" alt="深度机智 DeepCybo" width="2500" height="800"></div>
+  <div class="product-name">
+    <h1><span id="brand-name">小卓Prime Lite</span> <span id="brand-role">具身智能教育机器人操作台</span></h1>
+    <p><span lang="en" id="studio-name">Prime Lite VR TeleopStudio</span><span id="studio-role">小卓VR遥操平台</span><span class="product-version" id="product-version">v2.2.0</span></p>
+  </div>
+  <div class="masthead-badges">
+    <span id="mode-badge" class="mode-badge sim">仿真模式</span>
+  </div>
+</header>
+<div class="shell">
+<aside class="rail">
+  <nav aria-label="工作区">
+    <a href="#device" data-page="device" aria-current="page"><i class="ico monitor" aria-hidden="true"></i>设备接入</a>
+    <a href="#params" data-page="params"><i class="ico sliders" aria-hidden="true"></i>运行参数</a>
+    <a href="#files" data-page="files"><i class="ico archive" aria-hidden="true"></i>文件与配置</a>
+    <a href="#logs" data-page="logs"><i class="ico log-icon" aria-hidden="true"></i>全局日志</a>
+  </nav>
+  <div class="rail-bottom">
+    <button type="button" class="rail-manual" id="open-manual"><i class="ico book" aria-hidden="true"></i>操作手册 <span aria-hidden="true">↗</span></button>
+    <div class="rail-local"><i class="status-dot" id="service-dot"></i><span id="service-caption">正在连接本机</span></div>
+  </div>
+</aside>
+<aside id="activity-rail" class="activity-rail" aria-labelledby="digest-heading">
+  <div class="digest-heading">
+    <h2 id="digest-heading">简易日志</h2>
+    <span id="digest-mini"></span>
+    <button id="digest-toggle" type="button" aria-controls="digest-body" aria-expanded="false">展开</button>
+  </div>
+  <div id="digest-body">
+    <section id="rail-task" class="rail-task" aria-label="任务进度" hidden>
+      <div class="task-heading"><span id="task-caption"></span><span id="task-state"></span></div>
+      <strong id="task-action"></strong>
+      <div id="task-stage-row" class="task-stage-row" hidden><span id="task-stage"></span><span id="task-step"></span></div>
+      <progress id="task-progress" aria-label="任务进度" hidden></progress>
+      <div id="task-detail" class="task-detail" hidden></div>
+      <div class="task-links"><a id="cal-return" href="#device" hidden>回到现场标定 ↗</a><a id="task-log-link" href="#logs">本次任务日志 ↗</a></div>
+    </section>
+    <div class="event-list-heading"><h3>最近事件</h3><a id="digest-log-link" href="#logs">全部日志 ↗</a></div>
+    <ol id="recent-events" class="recent-events"></ol>
+    <p id="events-empty">暂无事件</p>
+  </div>
+</aside>
+<main id="work" tabindex="-1">
+  <div id="remote-error" class="alert" role="status" hidden></div>
+  <div id="notice" class="alert" role="status" hidden><span id="notice-text"></span><button type="button" id="dismiss" aria-label="关闭通知">×</button></div>
+
+  <section id="view-device" class="view" aria-labelledby="device-hero-title">
+    <header class="view-head" id="device-hardware-head" hidden>
+      <div><h2 class="page-title" id="device-title">设备接入</h2></div>
+    </header>
+    <section class="setup-hero" id="device-hero" aria-labelledby="device-hero-title">
+      <div class="setup-hero-copy">
+        <h2 class="page-title" id="device-hero-title">设备接入</h2>
+        <p class="hero-hint" id="device-hint"></p>
+      </div>
+      <img class="setup-product" src="/assets/prime-lite.png" alt="小卓Prime Lite 双臂机器人" width="900" height="600" decoding="async">
+    </section>
+    <section class="mode-panel" aria-labelledby="mode-panel-title">
+      <div class="mode-panel-copy">
+        <h2 id="mode-panel-title">运行模式</h2>
+        <p class="meta">仿真只显示 RViz 步骤；真机显示 CAN、扫描与标定步骤。</p>
+      </div>
+      <div class="mode-switch" role="group" aria-label="运行模式">
+        <button type="button" class="btn mode-btn" id="mode-simulation">RViz 仿真</button>
+        <button type="button" class="btn mode-btn" id="mode-hardware">真机遥操</button>
+      </div>
+    </section>
+    <div class="setup-toolbar"><h2>接入流程</h2><span class="meta" id="device-meta"></span></div>
+    <div class="setup-steps">
+      <article class="step" id="step-device" aria-labelledby="step-device-title">
+        <span class="step-index">01</span>
+        <div class="step-main">
+          <h2 id="step-device-title">头显与连接</h2>
+          <div class="device-grid">
+            <label class="field">VR 设备<select id="device-model"></select></label>
+            <label class="field">连接<select id="device-connection"></select></label>
+          </div>
+          <div class="device-headset-row">
+            <label class="field serial-field"><span id="serial-label">ADB 序列号</span>
+              <input id="serial-input" list="serial-options" autocomplete="off" spellcheck="false" placeholder="">
+              <datalist id="serial-options"></datalist>
+            </label>
+            <div class="actions device-headset-actions">
+              <button class="btn" id="device-refresh" type="button">刷新</button>
+              <button class="btn primary" id="device-connect" type="button">连接头显</button>
+            </div>
+          </div>
+          <div class="device-notes">
+            <p id="device-usb-note" class="meta"></p>
+            <p id="device-headset-status" class="meta" role="status"></p>
+            <button class="text-button" id="device-details" type="button">连接详情</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" id="step-can" data-mode-only="hardware" aria-labelledby="step-can-title">
+        <span class="step-index">02</span>
+        <div class="step-main">
+          <h2 id="step-can-title">准备 CAN 总线</h2>
+          <p class="step-lead" id="step-can-lead">启用已绑定的两路 CAN，再检查 16 个电机（左右各 7 个臂关节 + 2 个夹爪）。</p>
+          <div class="actions step-actions">
+            <button class="btn primary" id="can-up" type="button">CAN UP · 准备总线</button>
+            <button class="btn" id="scan-motors" type="button">扫描电机</button>
+          </div>
+          <p id="can-info" class="meta"></p>
+          <section class="scan-result" id="scan-result" aria-labelledby="scan-result-title">
+            <div class="scan-heading">
+              <h3 id="scan-result-title">电机扫描结果</h3>
+              <a id="scan-report-link" class="text-link" href="#logs" hidden>查看本次扫描日志 ↗</a>
+            </div>
+            <p id="scan-summary" role="status">尚未运行电机扫描。</p>
+            <div id="scan-buses"></div>
+          </section>
+        </div>
+      </article>
+
+      <article class="step calibration-step" id="step-calibration" data-mode-only="hardware" aria-labelledby="step-calibration-title">
+        <span class="step-index">03</span>
+        <div class="step-main">
+          <h2 id="step-calibration-title">关节标定</h2>
+          <p class="step-lead">选择标定方式，在本步骤完成现场确认并查看结果；两种方式一次完成左右双臂与双夹爪 16 轴。</p>
+          <div class="calibration-body">
+            <fieldset id="cal-method" class="cal-method"><legend>标定方式</legend>
+              <label><input type="radio" name="cal-method" value="full" checked><span><strong>上下极限全行程扫描</strong><small>逐轴轻扫两端，记录关节行程和夹爪端点。</small></span></label>
+              <label><input type="radio" name="cal-method" value="quick"><span><strong>自然下垂姿态快速标定</strong><small>双臂自然下垂，双肘伸直，核对肩腕中立标记后保持静止。</small></span></label>
+            </fieldset>
+            <div class="cal-controls">
+              <span class="inline-label">标定范围<strong id="cal-range">左右双臂 + 双夹爪 · 16 轴</strong></span>
+              <button class="btn primary" id="calibrate" type="button">开始标定</button>
+            </div>
+            <p id="cal-note" class="meta cal-note">一次完成 16 轴：左右各 7 个臂关节 + 2 个夹爪。</p>
+            <section class="cal-work" id="cal-work" aria-label="现场标定" hidden>
+              <div class="cal-heading"><h3>现场标定</h3><span id="cal-state" role="status"></span></div>
+              <p id="cal-context"></p>
+              <p id="cal-gripper-note" class="meta" hidden></p>
+              <div class="cal-stage"><strong id="cal-stage"></strong><span id="cal-step-count"></span></div>
+              <progress id="cal-progress" aria-label="标定阶段"></progress>
+              <p id="cal-detail"></p>
+              <div id="cal-prompt-slot"></div>
+              <div class="actions cal-actions">
+                <button type="button" class="btn" id="cal-interrupt">取消标定</button>
+                <a id="cal-log-link" class="text-link" href="#logs">查看本次标定日志 ↗</a>
+              </div>
+            </section>
+            <p class="inline-error" id="cal-error" role="alert" hidden></p>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" id="step-viewer" aria-labelledby="step-viewer-title">
+        <span class="step-index" id="viewer-number">02</span>
+        <div class="step-main">
+          <h2 id="step-viewer-title">开启 RViz 仿真</h2>
+          <div class="actions step-actions">
+            <button class="btn primary" id="start-session" type="button">连接并开启仿真</button>
+            <button class="btn" id="show-rviz" type="button">显示 RViz</button>
+          </div>
+          <p id="mode-note" class="meta"></p>
+        </div>
+      </article>
+
+      <article class="step" id="step-sim" data-mode-only="simulation" aria-labelledby="step-sim-title">
+        <span class="step-index">03</span>
+        <div class="step-main">
+          <h2 id="step-sim-title">仿真控制</h2>
+          <div class="actions step-actions">
+            <button class="btn" id="pause" type="button">暂停仿真</button>
+            <button class="btn" id="resume" type="button">继续仿真</button>
+            <button class="btn" id="reset" type="button">仿真复位</button>
+          </div>
+          <p class="meta">连接后自动就绪，按住左 X / 右 A 跟随，松开保持。</p>
+        </div>
+      </article>
+    </div>
+    <footer class="work-footer work-footer-device"><span>© 深度机智 DeepCybo</span></footer>
+  </section>
+
+  <section id="view-params" class="view" aria-labelledby="params-title" hidden>
+    <header class="view-head">
+      <div><h2 class="page-title" id="params-title">运行参数</h2><p>保存后在下次开启时生效。仿真与真机的响应参数独立。</p></div>
+    </header>
+    <div class="params-toolbar">
+      <label class="inline-field">连续跟随 IK<select id="ik-select"></select></label>
+      <button class="btn primary" id="apply-simulation" type="button">应用仿真快速参数</button>
+    </div>
+    <div id="parameter-groups" class="parameter-groups"></div>
+    <div class="params-actions">
+      <div class="actions">
+        <button class="btn" id="save-params" type="button">保存参数</button>
+        <button class="btn" id="import-profile" type="button">导入参数档</button>
+        <button class="btn" id="export-profile" type="button">另存为</button>
+        <button class="btn" id="defaults-params" type="button">恢复默认</button>
+      </div>
+    </div>
+    <p class="meta params-help">夹爪速度使用米/秒；机械臂速度使用弧度/秒。
+仿真默认快速跟随，切换真机使用独立的真机参数。回零沿用原程序的分段路线与独立到位判据。
+回零节奏是 180° 行程的标称时间，短距离按比例缩短；侧展角决定外侧回零角度（0 关闭侧绕）；双臂同时回零，按住任一 X/A 只取消该侧。
+肘方向调节肩轴旋转偏好；手柄没有测量人体肘位置。默认恢复原 Demo 的肩部姿态偏好，设为 0 权重可关闭。
+回零：原程序四段侧面路线，不做自碰撞检查；未包含桌面感知与接触阻力检测。</p>
+  </section>
+
+  <section id="view-files" class="view" aria-labelledby="files-title" hidden>
+    <header class="view-head">
+      <div><h2 class="page-title" id="files-title">文件与配置</h2></div>
+    </header>
+    <section class="panel">
+      <div class="panel-title"><h2>设备与显示</h2></div>
+      <label class="field">机器人<select id="robot-mode"></select></label>
+      <p class="meta">arms_grippers：双臂与夹爪；arms：仅双臂</p>
+      <label class="check-label"><input type="checkbox" id="rviz-toggle">同时开启 RViz 模型窗口</label>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><h2>真机文件配置</h2></div>
+      <label class="field file-field" for="hardware-path">硬件配置 YAML</label>
+      <div class="path-row">
+        <input id="hardware-path" class="path-input" autocomplete="off" spellcheck="false">
+        <button class="btn" id="hardware-pick" type="button">选择</button>
+      </div>
+      <label class="field file-field" for="calibration-path">标定结果 YAML</label>
+      <div class="path-row">
+        <input id="calibration-path" class="path-input" autocomplete="off" spellcheck="false">
+        <button class="btn" id="calibration-pick" type="button">选择</button>
+      </div>
+      <p class="meta file-note">标定结果写入上方所选 YAML；开始标定前请人工扶住双臂。启动后电机进入零力矩，按主页面提示手动操作。标定和连接时会自动检查 CAN，必要时按系统提示授权。</p>
+      <p id="calibration-file-note" class="meta file-note"></p>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><h2>CAN 端口绑定</h2></div>
+      <div class="can-grid">
+        <label class="inline-field can-field"><span class="field-label">左臂</span><select id="can-left"></select></label>
+        <label class="inline-field can-field"><span class="field-label">右臂</span><select id="can-right"></select></label>
+        <div class="actions can-actions">
+          <button class="btn" id="can-refresh" type="button">读取 CAN 口</button>
+          <button class="btn" id="can-bind" type="button">记录左右端口</button>
+        </div>
+      </div>
+      <p id="can-port-info" class="meta"></p>
+    </section>
+    <footer class="work-footer"><span>© 深度机智 DeepCybo</span></footer>
+  </section>
+
+  <section id="view-logs" class="view" aria-labelledby="logs-title" hidden>
+    <header class="view-head">
+      <div><h2 class="page-title" id="logs-title">全局日志</h2></div>
+      <div class="actions">
+        <button class="btn" id="copy-log" type="button">复制全部</button>
+        <button class="btn" id="clear-log" type="button">清空显示</button>
+        <button class="btn" id="open-manual-log" type="button">打开操作手册 ↗</button>
+      </div>
+    </header>
+    <p id="log-status" class="log-status" role="status"></p>
+    <pre id="console-log" class="console-log" tabindex="0" aria-label="程序日志"></pre>
+    <footer class="work-footer"><span>© 深度机智 DeepCybo</span></footer>
+  </section>
+
+  <footer class="session-bar" aria-label="会话控制">
+    <span class="session-title">会话控制</span>
+    <span id="session-mode" class="mode-chip sim">仿真模式</span>
+    <div class="session-actions">
+      <button class="btn primary" id="session-start" type="button">START 5秒缓慢接入VR</button>
+      <button class="btn danger" id="session-damp" type="button">停止跟随</button>
+      <button class="btn stop" id="session-stop" type="button">停止全部</button>
+    </div>
+    <p id="session-status" class="session-status" role="status">等待连接｜选择头显和运行模式，然后开启遥操。</p>
+  </footer>
+</main>
+</div>
+<dialog id="details-dialog">
+  <form method="dialog">
+    <h2>头显连接详情</h2>
+    <pre id="details-text" class="dialog-pre"></pre>
+    <div class="actions"><button class="btn" value="close" autofocus>关闭</button></div>
+  </form>
+</dialog>
+<dialog id="cal-cancel-dialog">
+  <form method="dialog">
+    <h2>取消本轮标定？</h2>
+    <p>请托稳臂段。程序将结束本次标定，并保留已经保存的结果。</p>
+    <div class="actions"><button class="btn" value="cancel" autofocus>返回</button><button class="btn stop" id="cal-cancel-confirm" value="interrupt">取消标定</button></div>
+  </form>
+</dialog>
+</body>
+</html>

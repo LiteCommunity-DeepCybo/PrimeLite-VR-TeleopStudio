@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>bar_teleop_quest</name>
+  <version>0.1.0</version>
+  <description>Meta Quest 3 and 3S ADB controller acquisition for Lite ROS.</description>
+  <maintainer email="support@deepcybo.com">DeepCybo</maintainer>
+  <license>Proprietary</license>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>bar_msgs</exec_depend>
+  <exec_depend>bar_teleop_vr</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <!-- adb is a host tool without a rosdep rule; installed per README (2.5 Quest). -->
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <!-- pure-python-adb is an optional device dependency installed using README. -->
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>bar_teleop_pico</name>
+  <version>0.1.0</version>
+  <description>PICO headset and controller acquisition for Lite ROS teleoperation.</description>
+  <maintainer email="support@deepcybo.com">DeepCybo</maintainer>
+  <license>Proprietary</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>bar_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>bar_teleop_vr</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>tf2_ros</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

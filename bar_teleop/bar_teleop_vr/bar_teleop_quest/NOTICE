@@ -1,0 +1,8 @@
+Quest reader transport and parser adapted from Oculus Reader, Apache-2.0.
+Original source: https://github.com/rail-berkeley/oculus_reader
+Pinned copy: TeamLite-DeepCybo/Lite-teleop, quest3-quest3s-v1,
+commit cb0fdf01fbbf8daf9612989c495db449e7013c32.
+Original files: deps/oculus_reader/oculus_reader/reader.py and buttons_parser.py.
+Changes: genuine acquisition timestamps; finite-pose validation; explicit USB
+selection; explicit APK installation; bounded shutdown; native ROS transport.
+The original Apache-2.0 license is included as LICENSE.oculus_reader.

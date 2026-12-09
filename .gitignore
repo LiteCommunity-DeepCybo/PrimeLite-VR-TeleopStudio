@@ -1,0 +1,20 @@
+# Local environments and ROS build outputs
+.venv*/
+build*/
+install*/
+log*/
+.vr_ros_env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+# Per-machine state and optional downloaded PC-Service installer
+lite_config/
+vr_installers/
+*.tar.gz
+
+dependencies/device_installers/*.deb
+# Android rebuild outputs; the distributable APK lives in device_installers.
+dependencies/quest_headset_app/dist/
+.gradle/
+.cxx/

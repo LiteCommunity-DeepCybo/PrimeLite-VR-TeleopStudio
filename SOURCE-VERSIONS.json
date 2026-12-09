@@ -1,0 +1,478 @@
+{
+  "schema_version": 1,
+  "product": "Prime Lite VR TeleopStudio",
+  "release": "2.2.0",
+  "release_branch": "release/vr-teleopstudio-v2.2.0",
+  "recorded_on": "2026-12-08",
+  "source_manifest": "SOURCE_MANIFEST.json",
+  "delivery_terms": "LICENSE",
+  "sources": {
+    "ros_workspace": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_ros2",
+      "ref": "lite_ros2_teleop_VR",
+      "commit": "8305fbb3809235a1b5316ee46c9111d29521ecc9",
+      "use": "Historical source extraction"
+    },
+    "lite_urdf": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_urdf",
+      "ref": "lite_ros2_teleop_VR",
+      "commit": "74a3e8bfc37c8e150411d72e6b00ff5e8a772396",
+      "use": "URDF model from historical workspace gitlink"
+    },
+    "ros_base": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_ros2_teleop_VR",
+      "ref": "lite_ros2_releop_VR-v0.5",
+      "commit": "500aba7307f2042e17e7a0740b66840dba44e5b0",
+      "use": "Standalone ROS base"
+    },
+    "local_space_pro": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_ros2_teleop_VR",
+      "ref": "pico5/teleop",
+      "commit": "126631c863ad34b00191b9dd20429f90badeb16e",
+      "use": "Local Space Pro branch base; ref not asserted to be published"
+    },
+    "ros_ik": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_ros2_teleop_VR",
+      "ref": "feat/vr-lite-ik-tested",
+      "commit": "3d8d775bb7eb97879fd0094ed6f54934b050f9ac",
+      "use": "Integration and follow tests adapted into this release"
+    },
+    "ros_abc": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_ros2_teleop_VR",
+      "ref": "refactor/abc-policy-source",
+      "commit": "99e6dc240436bfc0150f952c6234010a486466d3",
+      "use": "ROS ABC source adapter adapted into this release"
+    },
+    "motor": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_motor_controller",
+      "ref": "main",
+      "commit": "c921aaf8d0156548a72fd61407346e7b3e7a061f",
+      "use": "Seven vendored ROS packages plus local changes"
+    },
+    "ik_original": {
+      "repository": "https://github.com/TeamLite-DeepCybo/Lite_IK_node",
+      "ref": null,
+      "commit": "85563b39d2a68cb967402a60d2f08a0af5df4946",
+      "use": "Historical pin in ros_ik"
+    },
+    "ik_current": {
+      "repository": "https://github.com/TeamLite-DeepCybo/Lite_IK_node",
+      "ref": "main",
+      "commit": "033f5f221a96caf82e9fa00ac2d491411b7179ae",
+      "use": "Three current C++ headers"
+    },
+    "dcpolicy": {
+      "repository": "https://github.com/TeamLite-DeepCybo/lite_abstract_policy_source",
+      "ref": "main",
+      "commit": "302637fc184b71f82f4563a900e620e98129d0e0",
+      "use": "Vendored Python policy interfaces"
+    },
+    "nonros_pico": {
+      "repository": "https://github.com/TeamLite-DeepCybo/Lite-teleop",
+      "ref": "pico4ultra-v3",
+      "commit": "29a859e6fe2746e04ab7b47ce63129015e772f4f",
+      "use": "Behavior reference and pinned native binding source"
+    },
+    "nonros_quest": {
+      "repository": "https://github.com/TeamLite-DeepCybo/Lite-teleop",
+      "ref": "quest3-quest3s-v1",
+      "commit": "cb0fdf01fbbf8daf9612989c495db449e7013c32",
+      "use": "Behavior reference and pinned reader/sender source"
+    },
+    "pico_android": {
+      "repository": "https://github.com/XR-Robotics/XRoboToolkit-Unity-Client",
+      "ref": "v1.1.1",
+      "commit": "9f775b535d781618bd2bb7ef8d6c414c0531387c",
+      "use": "Released Unity APK"
+    },
+    "pico_service": {
+      "repository": "https://github.com/XR-Robotics/XRoboToolkit-PC-Service",
+      "ref": "v1.0.0",
+      "commit": "6386009475369615fa984bca0a6e9902cd81eb2a",
+      "use": "Separately installed PC-Service and native runtime"
+    },
+    "move_main": {
+      "repository": "https://github.com/TeamLite-DeepCybo/Lite_move_controller",
+      "ref": "main",
+      "commit": "a8830b1c0c6099a90725280e8a9da5e0312c5290",
+      "use": "External MoveTargetArray interface and move_msgs integration test",
+      "package_declarations": {
+        "lite_move_controller": {
+          "version": "0.1.0",
+          "licenses": [
+            "Apache-2.0"
+          ],
+          "source_file": "https://github.com/TeamLite-DeepCybo/Lite_move_controller/blob/a8830b1c0c6099a90725280e8a9da5e0312c5290/lite_move_controller/package.xml"
+        },
+        "move_msgs": {
+          "version": "0.1.0",
+          "licenses": [
+            "Apache-2.0"
+          ],
+          "source_file": "https://github.com/TeamLite-DeepCybo/Lite_move_controller/blob/a8830b1c0c6099a90725280e8a9da5e0312c5290/move_msgs/package.xml"
+        }
+      }
+    },
+    "move_tf": {
+      "repository": "https://github.com/TeamLite-DeepCybo/Lite_move_controller",
+      "ref": "tf2_task_target",
+      "commit": "3fd400c3d427d4de55413519ad68462a2c2b6fde",
+      "use": "External TFMessage interface",
+      "package_declarations": {
+        "lite_move_controller": {
+          "version": "0.1.0",
+          "licenses": [
+            "Apache-2.0"
+          ],
+          "source_file": "https://github.com/TeamLite-DeepCybo/Lite_move_controller/blob/3fd400c3d427d4de55413519ad68462a2c2b6fde/lite_move_controller/package.xml"
+        },
+        "move_msgs": {
+          "version": "0.1.0",
+          "licenses": [
+            "Apache-2.0"
+          ],
+          "source_file": "https://github.com/TeamLite-DeepCybo/Lite_move_controller/blob/3fd400c3d427d4de55413519ad68462a2c2b6fde/move_msgs/package.xml"
+        }
+      }
+    },
+    "pico_swan_example": {
+      "repository": "https://github.com/XR-Robotics/XRoboToolkit-Unity-Client",
+      "ref": "SwanV1.0",
+      "commit": "93c6072912788277e1341c32a4020467e5a93830",
+      "use": "Enterprise collection example; reference only, not the bundled APK"
+    }
+  },
+  "ros_components": [
+    {
+      "source": "ros_base",
+      "earlier_source": "ros_workspace",
+      "packages": [
+        {
+          "name": "bar_teleop",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "bar_teleop/bar_teleop_homogeneous/package.xml"
+        },
+        {
+          "name": "bar_teleop_ik",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "bar_teleop/bar_teleop_vr/bar_teleop_ik/package.xml"
+        },
+        {
+          "name": "bar_teleop_pico",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "Proprietary"
+          ],
+          "declaration": "bar_teleop/bar_teleop_vr/bar_teleop_pico/package.xml"
+        },
+        {
+          "name": "bar_teleop_quest",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "Proprietary",
+            "Apache-2.0"
+          ],
+          "declaration": "bar_teleop/bar_teleop_vr/bar_teleop_quest/package.xml"
+        },
+        {
+          "name": "bar_teleop_vr",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "bar_teleop/bar_teleop_vr/bar_teleop_vr_core/package.xml"
+        },
+        {
+          "name": "bar_bringup_lite",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/bar_bringup_lite/package.xml"
+        },
+        {
+          "name": "bar_common",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/bar_common/package.xml"
+        },
+        {
+          "name": "bar_controllers",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/bar_controllers/package.xml"
+        },
+        {
+          "name": "bar_msgs",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/bar_msgs/package.xml"
+        },
+        {
+          "name": "bar_policy",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/bar_policy/package.xml"
+        },
+        {
+          "name": "bar_robstride",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/bar_robstride/package.xml"
+        },
+        {
+          "name": "bar_socketcan",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/bar_socketcan/package.xml"
+        }
+      ]
+    },
+    {
+      "source": "lite_urdf",
+      "packages": [
+        {
+          "name": "lite_urdf",
+          "version": "0.0.1",
+          "declared_licenses": [
+            "Proprietary"
+          ],
+          "declaration": "dependencies/lite_urdf/package.xml"
+        }
+      ]
+    },
+    {
+      "source": "motor",
+      "origin_record": "dependencies/lite_motor_controller/UPSTREAM",
+      "packages": [
+        {
+          "name": "lite_bridge",
+          "version": "0.2.0",
+          "declared_licenses": [
+            "TODO"
+          ],
+          "declaration": "dependencies/lite_motor_controller/lite_bridge/package.xml"
+        },
+        {
+          "name": "lite_bringup",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "Proprietary"
+          ],
+          "declaration": "dependencies/lite_motor_controller/lite_bringup/package.xml"
+        },
+        {
+          "name": "lite_calibration",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "Apache-2.0"
+          ],
+          "declaration": "dependencies/lite_motor_controller/lite_calibration/package.xml"
+        },
+        {
+          "name": "lite_controller",
+          "version": "0.2.0",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/lite_motor_controller/lite_controller/package.xml"
+        },
+        {
+          "name": "lite_description",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "Proprietary"
+          ],
+          "declaration": "dependencies/lite_motor_controller/lite_description/package.xml"
+        },
+        {
+          "name": "lite_driver",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "BSD-3-Clause"
+          ],
+          "declaration": "dependencies/lite_motor_controller/lite_driver/package.xml"
+        },
+        {
+          "name": "robstride_msgs",
+          "version": "0.1.0",
+          "declared_licenses": [
+            "TODO"
+          ],
+          "declaration": "dependencies/lite_motor_controller/robstride_msgs/package.xml"
+        }
+      ],
+      "file_level_notices": {
+        "Apache-2.0": [
+          "dependencies/lite_motor_controller/lite_bridge/include/lite_bridge/safety_labels.hpp",
+          "dependencies/lite_motor_controller/lite_calibration/launch/calibrate.launch.py",
+          "dependencies/lite_motor_controller/lite_calibration/lite_calibration/calibration.py",
+          "dependencies/lite_motor_controller/lite_calibration/lite_calibration/check_zero.py",
+          "dependencies/lite_motor_controller/lite_calibration/lite_calibration/node.py",
+          "dependencies/lite_motor_controller/lite_calibration/lite_calibration/zeroing.py",
+          "dependencies/lite_motor_controller/lite_calibration/test/test_calibration.py",
+          "dependencies/lite_motor_controller/lite_calibration/test/test_dashboard_layout.py",
+          "dependencies/lite_motor_controller/lite_calibration/test/test_install_sync.py",
+          "dependencies/lite_motor_controller/lite_driver/include/lite_driver/gripper_safety.hpp",
+          "dependencies/lite_motor_controller/lite_driver/src/tools/robstride_param.cpp",
+          "dependencies/lite_motor_controller/lite_driver/src/tools/set_zero.cpp",
+          "dependencies/lite_motor_controller/lite_driver/test/test_fault_bits.cpp",
+          "dependencies/lite_motor_controller/lite_driver/test/test_gripper_safety.cpp",
+          "dependencies/lite_motor_controller/lite_driver/test/test_protocol.cpp"
+        ],
+        "BSD-3-Clause": [
+          "dependencies/lite_motor_controller/lite_bridge/reference/joint_state_publisher_2.4.3.py.bak"
+        ]
+      },
+      "reference_package_version_file": "dependencies/lite_motor_controller/lite_bridge/reference/UPSTREAM_VERSION.txt",
+      "unspecified_package_declarations": [
+        "lite_bridge",
+        "robstride_msgs"
+      ]
+    }
+  ],
+  "embedded_components": [
+    {
+      "name": "Lite differential IK",
+      "source": "ik_current",
+      "integration_source": "ros_ik",
+      "license": "Apache-2.0",
+      "source_and_license_notice": "bar_teleop/bar_teleop_vr/bar_teleop_ik/vendor/lite_ik_node/README.md",
+      "headers_sha256": {
+        "bar_teleop/bar_teleop_vr/bar_teleop_ik/vendor/lite_ik_node/include/lite_ik_node/differential_ik.hpp": "74bca8bc7f8d54155d2ce80c8bf5b45989508f9b23ffc846deb82e7fc2c48edd",
+        "bar_teleop/bar_teleop_vr/bar_teleop_ik/vendor/lite_ik_node/include/lite_ik_node/ik_backend.hpp": "df37fd8cee88a39060f3ef65ff75cacd2e079aac2c9cafccc0342a4316f236a6",
+        "bar_teleop/bar_teleop_vr/bar_teleop_ik/vendor/lite_ik_node/include/lite_ik_node/kinematics_types.hpp": "8ce0d1f47678c926a9f4556a175e4946ff139df14d71339158f6032775b98c85"
+      }
+    },
+    {
+      "name": "dcpolicy",
+      "source": "dcpolicy",
+      "integration_source": "ros_abc",
+      "version": "0.1.0",
+      "license": "Proprietary",
+      "declaration": "dependencies/lite_abstract_policy_source/pyproject.toml",
+      "paths": [
+        "dependencies/lite_abstract_policy_source/dcpolicy",
+        "dependencies/lite_abstract_policy_source/integrations"
+      ]
+    },
+    {
+      "name": "XRoboToolkit ROS snapshot binding",
+      "source": "nonros_pico",
+      "source_subdirectory": "deps/xrobotoolkit_sdk",
+      "version": "1.0.2.post2",
+      "license": "MIT",
+      "license_files": [
+        "bar_teleop/bar_teleop_vr/bar_teleop_pico/vendor/xrobotoolkit_sdk/LICENSE",
+        "bar_teleop/bar_teleop_vr/bar_teleop_pico/vendor/xrobotoolkit_sdk/NOTICE"
+      ],
+      "ros_adapter_license_file": "bar_teleop/bar_teleop_vr/bar_teleop_pico/LICENSE"
+    },
+    {
+      "name": "JSON for Modern C++",
+      "source": "nonros_pico",
+      "original_repository": "https://github.com/nlohmann/json",
+      "version": "3.11.3",
+      "license": "MIT",
+      "license_files": [
+        "bar_teleop/bar_teleop_vr/bar_teleop_pico/vendor/xrobotoolkit_sdk/include/nlohmann/json.hpp"
+      ]
+    },
+    {
+      "name": "Oculus Reader and adapted Quest sender",
+      "source": "nonros_quest",
+      "source_subdirectory": "deps/oculus_reader",
+      "original_repository": "https://github.com/rail-berkeley/oculus_reader",
+      "original_commit": null,
+      "license": "Apache-2.0",
+      "license_files": [
+        "bar_teleop/bar_teleop_vr/bar_teleop_quest/NOTICE",
+        "bar_teleop/bar_teleop_vr/bar_teleop_quest/LICENSE.oculus_reader",
+        "dependencies/quest_headset_app/LICENSE.oculus_reader"
+      ],
+      "ros_adapter_license_file": "bar_teleop/bar_teleop_vr/bar_teleop_quest/LICENSE",
+      "sender_build_metadata": "dependencies/quest_headset_app/build-info.json"
+    },
+    {
+      "name": "Oculus Mobile SDK terms and third-party notices",
+      "version": "1.50.0",
+      "license_files": [
+        "dependencies/quest_headset_app/LICENSE.oculus_mobile_sdk.txt",
+        "dependencies/quest_headset_app/THIRD_PARTY_NOTICES.oculus_mobile_sdk.txt"
+      ],
+      "sdk_toolchain": "external; packaged Android assets subject to applicable notices"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "dependencies/device_installers/XRoboToolkit-PICO-1.1.1.apk",
+      "source": "pico_android",
+      "version": "1.1.1",
+      "scope": "bundled",
+      "upstream_license_files": [
+        "https://github.com/XR-Robotics/XRoboToolkit-Unity-Client/blob/9f775b535d781618bd2bb7ef8d6c414c0531387c/LICENSE.txt",
+        "https://github.com/XR-Robotics/XRoboToolkit-Unity-Client/blob/9f775b535d781618bd2bb7ef8d6c414c0531387c/PICO%20Unity%20Integration%20SDK/LICENSE.md"
+      ],
+      "sha256": "6b2bb282405673d24abcb1980e3478b8f1052e90f7207b1f24cc56a59f8d8261"
+    },
+    {
+      "path": "dependencies/device_installers/teleop-head-debug.apk",
+      "source": "nonros_quest",
+      "version": "1.1-head-pose",
+      "scope": "bundled; locally adapted/build",
+      "build_metadata": "dependencies/quest_headset_app/build-info.json",
+      "sha256": "c5b431ba5186b6c7332d0bcb454d46b365a85ee0cd8935ff186cd3ce7680097e"
+    },
+    {
+      "path": "dependencies/device_installers/teleop-debug.apk",
+      "source": "ros_workspace",
+      "upstream_path": "vr_installers/teleop-debug.apk",
+      "scope": "bundled legacy artifact",
+      "sha256": "ea9883294ae6465f09d581d6c50f2939fff00890e4b3ead8316caae83df26341"
+    },
+    {
+      "name": "XRoboToolkit_PC_Service_1.0.0_ubuntu_24.04_amd64.deb",
+      "source": "pico_service",
+      "scope": "external download",
+      "sha256": "bce661f0be0b8a246ceecb2e5f1675a81c26b834648dc7fdf23f8c0bfe2a5d19",
+      "upstream_license_files": [
+        "https://github.com/XR-Robotics/XRoboToolkit-PC-Service/blob/6386009475369615fa984bca0a6e9902cd81eb2a/LICENSE",
+        "https://github.com/XR-Robotics/XRoboToolkit-PC-Service/blob/6386009475369615fa984bca0a6e9902cd81eb2a/THIRD_PARTY_NOTICE.txt"
+      ]
+    }
+  ],
+  "external_runtime": {
+    "platform": "Ubuntu 24.04; ROS 2 Jazzy",
+    "packages": [
+      "ROS 2 and ros2_control",
+      "MoveIt 2 / KDL",
+      "RViz 2",
+      "Python / NumPy / SciPy / Tk",
+      "ADB",
+      "PICO PC-Service (when using PICO)"
+    ],
+    "dependency_records": [
+      "install_vr.sh",
+      "requirements-build.txt"
+    ],
+    "binary_images_included": false
+  }
+}

@@ -1,0 +1,30 @@
+版权所有 © 2026 DeepCybo。保留所有权利。
+
+本仓库（lite-teleop）及其包含的全部源代码、文档、脚本、标定数据等内容，
+均为私有闭源资产，当前**不对外开源、不授予任何公开使用许可**。
+
+未经版权所有者书面许可，任何人不得对本仓库内容进行复制、修改、合并、
+发布、分发、再许可、销售，或用于商业或非商业用途。
+
+如需获得授权，请联系版权所有者。
+
+---
+
+Copyright (c) 2026 DeepCybo. All rights reserved.
+
+This repository ("lite-teleop") and all source code, documentation,
+scripts, calibration data, and other materials contained within it are
+proprietary and confidential. This project is currently **closed-source**
+and no public license is granted.
+
+No part of this repository may be copied, modified, merged, published,
+distributed, sublicensed, sold, or used for any commercial or
+non-commercial purpose without prior written permission from the
+copyright holder.
+
+For licensing inquiries, please contact the copyright holder.
+
+---
+
+注：`deps/` 目录下内嵌的第三方依赖（如 teleop、oculus_reader、xrobotoolkit_sdk 等）
+遵循其各自附带的 LICENSE 文件，不受本声明约束。

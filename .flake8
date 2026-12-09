@@ -1,0 +1,15 @@
+# flake8 configuration for bar_ros2.
+#
+# Picked up automatically by ament_flake8 at the bar_ros2 root (its discovery
+# walks upward from each Python file).
+#
+# Project convention: double quotes for strings. This matches the C++ side
+# (no quote-flipping when translating snippets between Python and C++ tiers)
+# and avoids the noisy diffs that would result from forcing single quotes.
+
+[flake8]
+inline-quotes = double
+max-line-length = 100
+# E203: whitespace before ':' — clashes with PEP 8 slice notation rules
+# W503: line break before binary operator — PEP 8 actually recommends this
+extend-ignore = E203, W503

@@ -1,0 +1,111 @@
+/**:
+  ros__parameters:
+    mode: preview
+    enabled: false
+    # Applied only by mode=simulation; hardware still requires explicit arming.
+    simulation_auto_enable: true
+    base_link: world_root
+    ik_backend: lite_differential
+    left_tip: left_gripper_tip_middle_link
+    right_tip: right_gripper_tip_middle_link
+    input_topic: vr/input
+    joint_states_topic: lite/joint_states
+    dynamic_joint_states_topic: lite/dynamic_joint_states
+    command_topic: lite_bridge/motion_command
+    preview_topic: vr/preview_joint_states
+    publish_rate_hz: 50.0
+    input_timeout_s: 0.15
+    state_timeout_s: 0.15
+    # Same target response as the validated VR simulation; actual motor
+    # response still depends on feedback, load and the configured PD gains.
+    max_joint_speed: 3.0
+    # Simulation has its own response settings; never applies them to hardware.
+    simulation_max_joint_speed: 3.1
+    simulation_filter_tau_s: 0.01
+    simulation_max_translation_speed: 1.5
+    simulation_max_rotation_speed: 7.0
+    simulation_max_return_joint_speed: 3.0
+    simulation_return_acceleration: 4.0
+    simulation_return_duration_s: 3.0
+    # Cartesian target increments are rates times elapsed time, not per-tick constants.
+    max_translation_speed: 1.0
+    max_rotation_speed: 5.0
+    max_return_joint_speed: 3.0
+    return_acceleration: 1.6
+    max_gripper_speed: 0.03
+    max_position_jump: 0.15
+    max_rotation_jump: 0.8
+    position_scale: 1.0
+    filter_tau_s: 0.01
+    # Original device-specific shoulder preference; no human elbow measurement.
+    # Zero weight disables it. Swivel values are shoulder yaw references in degrees.
+    ik_posture_weight: 0.1
+    elbow_swivel_left: 0.0
+    elbow_swivel_right: 0.0
+    # Y/B checks the original outward staged route; no direct/inner fallback.
+    # Nominal time for pi rad of travel;
+    # shorter paths scale down, still respecting speed, acceleration and arrival.
+    return_duration_s: 5.0
+    return_side_abduct_deg: 80.0
+    # Staged return-to-zero (Y/B), ported from the original Lite-teleop routine.
+    # Each stage is one smoothstep interpolation; a stage advances only when the
+    # measured position and velocity stay inside these bands for several
+    # consecutive control ticks, and the last stage needs a longer settle. A
+    # stage that times out or stops making progress holds at the measured pose
+    # instead of pressing a target the arm cannot reach. Defaults are the
+    # original program's values; every rejection reports the measured value.
+    return_arrival_tolerance_rad: 0.13962634015954636       # rad, 8 deg
+    return_arrival_velocity_tolerance_rad_s: 0.08726646259971647  # rad/s, 5 deg/s
+    return_final_tolerance_rad: 0.05235987755982988         # rad, 3 deg
+    return_final_velocity_tolerance_rad_s: 0.02617993877991494  # rad/s, 1.5 deg/s
+    return_stall_timeout_s: 1.0
+    return_stall_grace_s: 0.8
+    return_stall_velocity_tolerance_rad_s: 0.013962634015954637  # rad/s, 0.8 deg/s
+    return_progress_epsilon_rad: 0.017453292519943295       # rad, 1 deg
+    return_phase_timeout_s: 3.0
+    return_final_timeout_s: 5.0
+    # Per-joint arm MIT gains, ported from the original Lite-teleop program.
+    # The staged return can only reach its measured arrival band if the arm
+    # actually gets there: a position-controlled joint settles where kp times
+    # the tracking error equals the load torque, so low gains leave a fixed few
+    # degrees of sag and no amount of waiting removes it.
+    arm_stiffness_shoulder_pitch: 90.0
+    arm_damping_shoulder_pitch: 5.0
+    arm_stiffness_shoulder_roll: 70.0
+    arm_damping_shoulder_roll: 4.0
+    arm_stiffness_shoulder_yaw: 45.0
+    arm_damping_shoulder_yaw: 3.0
+    arm_stiffness_elbow_pitch: 70.0
+    arm_damping_elbow_pitch: 4.0
+    arm_stiffness_wrist_yaw: 35.0
+    arm_damping_wrist_yaw: 2.0
+    arm_stiffness_wrist_roll: 35.0
+    arm_damping_wrist_roll: 2.0
+    arm_stiffness_wrist_pitch: 35.0
+    arm_damping_wrist_pitch: 2.0
+    # Fallbacks used only by call sites that do not set the per-joint values.
+    stiffness: 20.0
+    damping: 2.0
+    gripper_stiffness: 20.0
+    gripper_damping: 2.0
+    # Canonical lite_hardware.yaml order; hardware_config launch argument
+    # can override this inventory for a particular robot controller.
+    joint_names:
+      - left_shoulder_pitch
+      - left_shoulder_roll
+      - left_shoulder_yaw
+      - left_elbow_pitch
+      - left_wrist_yaw
+      - left_wrist_roll
+      - left_wrist_pitch
+      - right_shoulder_pitch
+      - right_shoulder_roll
+      - right_shoulder_yaw
+      - right_elbow_pitch
+      - right_wrist_yaw
+      - right_wrist_roll
+      - right_wrist_pitch
+      - left_gripper
+      - right_gripper
+    # The node initializes its preview pose by joint name. Optional
+    # preview_positions overrides must follow the selected joint_names order.
