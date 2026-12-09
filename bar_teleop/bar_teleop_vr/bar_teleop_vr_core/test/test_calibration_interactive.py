@@ -88,12 +88,11 @@ class VirtualCapture:
     def ingest(self, positions):
         self.sequence += 1
         stamp = SimpleNamespace(sec=1, nanosec=self.sequence)
+        names = list(self.collector.specs)
         message = SimpleNamespace(
-            header=SimpleNamespace(stamp=stamp), joint_names=list(self.collector.specs),
-            interface_values=[SimpleNamespace(
-                interface_names=list(module.HardwareFeedback.FIELDS),
-                values=[float(positions[name]), 0., 0., 0., self.sequence])
-                for name in self.collector.specs])
+            header=SimpleNamespace(stamp=stamp), name=names,
+            position=[float(positions[name]) for name in names],
+            velocity=[0.] * len(names), effort=[0.] * len(names))
         assert self.collector.ingest(message, now=self.now)
 
     def advance(self, seconds):

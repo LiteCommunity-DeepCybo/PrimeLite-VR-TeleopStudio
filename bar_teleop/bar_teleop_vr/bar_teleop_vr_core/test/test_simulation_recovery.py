@@ -15,8 +15,7 @@ if not hasattr(messages, 'VRState'):
 Context = pytest.importorskip('rclpy.context').Context
 Parameter = pytest.importorskip('rclpy.parameter').Parameter
 Time = pytest.importorskip('rclpy.time').Time
-DynamicJointState = pytest.importorskip('control_msgs.msg').DynamicJointState
-InterfaceValue = pytest.importorskip('control_msgs.msg').InterfaceValue
+JointState = pytest.importorskip('sensor_msgs.msg').JointState
 SetBool = pytest.importorskip('std_srvs.srv').SetBool
 Trigger = pytest.importorskip('std_srvs.srv').Trigger
 xacro = pytest.importorskip('xacro')
@@ -60,7 +59,6 @@ def node_factory(robot_xml, monkeypatch, tmp_path):
 class Pair:
     def __init__(self, node, clock):
         self.node, self.clock = node, clock
-        self.feedback_sequence = 0
         self.frame = messages.VRState()
         self.frame.header.frame_id = 'operator/session_a/epoch_0'
         self.frame.left_valid = self.frame.right_valid = True
@@ -70,17 +68,13 @@ class Pair:
         self.clock.now += dt
         self.frame.header.stamp = stamp or self.node.get_clock().now().to_msg()
         if feedback:
-            self.feedback_sequence += 1
-            state = DynamicJointState()
+            state = JointState()
             state.header.stamp = self.node.get_clock().now().to_msg()
-            state.joint_names = self.node.engine.names
-            state.interface_values = [
-                InterfaceValue(
-                    interface_names=['position', 'velocity', 'effort',
-                                     'feedback_age_s', 'feedback_sequence'],
-                    values=[0., 0., 0., 0., float(self.feedback_sequence)])
-                for _ in state.joint_names]
-            self.node.on_dynamic_joint_state(state)
+            state.name = list(self.node.engine.names)
+            state.position = [0.] * len(state.name)
+            state.velocity = [0.] * len(state.name)
+            state.effort = [0.] * len(state.name)
+            self.node.on_joint_state(state)
         self.node.on_input(self.frame)
 
     def released_stream(self, duration=.35, *, feedback=False):

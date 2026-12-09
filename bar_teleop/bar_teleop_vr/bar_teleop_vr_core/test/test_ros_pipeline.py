@@ -18,7 +18,6 @@ if not hasattr(messages, 'VRState'):
 from bar_teleop_vr.devices import DeviceSample, fill_vr_state  # noqa: E402, I100
 from bar_teleop_vr.safety import JOINTS  # noqa: E402
 from bar_teleop_vr.vr_teleop import VRTeleop  # noqa: E402
-from control_msgs.msg import DynamicJointState, InterfaceValue  # noqa: E402
 from rclpy.context import Context  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.node import Node  # noqa: E402
@@ -30,29 +29,26 @@ from std_srvs.srv import SetBool, Trigger  # noqa: E402
 import xacro  # noqa: E402
 
 
-def feedback_message(stamp, positions, sequence):
-    message = DynamicJointState()
+def feedback_message(stamp, positions, sequence=None):
+    message = JointState()
     message.header.stamp = stamp
-    message.joint_names = list(JOINTS)
-    message.interface_values = [
-        InterfaceValue(
-            interface_names=['position', 'velocity', 'effort',
-                             'feedback_age_s', 'feedback_sequence'],
-            values=[float(q), 0., 0., 0., float(sequence)])
-        for q in positions]
+    message.name = list(JOINTS)
+    message.position = [float(q) for q in positions]
+    message.velocity = [0.] * len(positions)
+    message.effort = [0.] * len(positions)
     return message
 
 
-def test_hardware_requires_can_metadata_not_joint_state_heartbeat(ros_pair):
+def test_hardware_accepts_joint_state_feedback(ros_pair):
     target, source, _, _ = ros_pair
     assert isinstance(target.engine.collision_checker, FullBodyCollision)
     state = JointState()
     state.header.stamp = source.get_clock().now().to_msg()
     state.name = list(JOINTS)
     state.position = [0.] * len(JOINTS)
-    assert target.on_joint_state(state) is False
-    assert target.engine.state is None
-    assert not np.isfinite(target.engine.state_time)
+    assert target.on_joint_state(state) is True
+    assert target.engine.state is not None
+    assert np.isfinite(target.engine.state_time)
 
 
 @pytest.mark.parametrize('joint,value', [
@@ -67,7 +63,7 @@ def test_out_of_range_hardware_is_visible_without_becoming_a_valid_control_state
     monkeypatch.setattr(target.command_pub, 'publish', commands.append)
     positions = [0.] * len(JOINTS)
     positions[JOINTS.index(joint)] = value
-    accepted = target.on_dynamic_joint_state(feedback_message(
+    accepted = target.on_joint_state(feedback_message(
         source.get_clock().now().to_msg(), positions, 1))
     if joint.endswith('_gripper'):
         assert accepted is False
@@ -104,7 +100,7 @@ def test_hardware_straight_elbow_preview_and_collision_geometry_keep_actual_meas
     monkeypatch.setattr(target.preview_pub, 'publish', previews.append)
     measured = np.r_[DEMO_HOME['left'], .02, DEMO_HOME['right'], .02]
     measured[JOINTS.index('right_elbow_pitch')] = -.0763
-    assert target.on_dynamic_joint_state(feedback_message(
+    assert target.on_joint_state(feedback_message(
         source.get_clock().now().to_msg(), measured, 1))
     target.tick()
     np.testing.assert_array_equal(previews[0].position, measured)
@@ -119,7 +115,7 @@ def test_hardware_display_shows_measurement_even_when_a_command_target_differs(
     monkeypatch.setattr(target.preview_pub, 'publish', previews.append)
     monkeypatch.setattr(target.command_pub, 'publish', commands.append)
     measured = [0.] * len(JOINTS)
-    assert target.on_dynamic_joint_state(feedback_message(
+    assert target.on_joint_state(feedback_message(
         source.get_clock().now().to_msg(), measured, 1))
     requested = np.asarray(measured)
     requested[JOINTS.index('left_shoulder_pitch')] = -0.2
@@ -141,21 +137,21 @@ def test_invalid_hardware_feedback_cannot_republish_cached_pose_with_a_new_stamp
     monkeypatch.setattr(target.preview_pub, 'publish', previews.append)
     monkeypatch.setattr(target.command_pub, 'publish', commands.append)
     message = feedback_message(source.get_clock().now().to_msg(), [0.] * len(JOINTS), 1)
-    assert target.on_dynamic_joint_state(message)
+    assert target.on_joint_state(message)
     target.tick()
     assert len(previews) == 1
     original_stamp = message.header.stamp
     message = feedback_message(source.get_clock().now().to_msg(), [0.] * len(JOINTS), 2)
     if fault == 'nonfinite':
-        message.interface_values[0].values[0] = float('nan')
+        message.position[0] = float('nan')
     elif fault == 'missing':
-        message.joint_names.pop()
-        message.interface_values.pop()
+        message.name.pop()
+        message.position.pop()
     elif fault == 'replay':
         message.header.stamp = original_stamp
     else:
         message.header.stamp.sec -= 10
-    assert target.on_dynamic_joint_state(message) is False
+    assert target.on_joint_state(message) is False
     assert target._hardware_display is None
     target.tick()
     assert len(previews) == 1
@@ -174,7 +170,7 @@ def test_cached_hardware_display_expires_without_another_feedback_callback(ros_p
         now=lambda: rclpy.time.Time(nanoseconds=round(clock.now * 1e9))))
     previews = []
     monkeypatch.setattr(target.preview_pub, 'publish', previews.append)
-    assert target.on_dynamic_joint_state(feedback_message(
+    assert target.on_joint_state(feedback_message(
         target.get_clock().now().to_msg(), [0.] * len(JOINTS), 1))
     target.tick()
     assert len(previews) == 1
@@ -198,7 +194,7 @@ def test_unarmed_hardware_status_tracks_feedback_without_enabling_motion(ros_pai
     monkeypatch.setattr(target.command_pub, 'publish', commands.append)
     target.tick()
     assert 'waiting for fresh hardware' in statuses[-1]
-    assert target.on_dynamic_joint_state(feedback_message(
+    assert target.on_joint_state(feedback_message(
         target.get_clock().now().to_msg(), [0.] * len(JOINTS), 1))
     target.tick()
     assert statuses[-1] == (
@@ -222,7 +218,7 @@ def test_fresh_feedback_does_not_overwrite_a_disabled_reason(ros_pair, monkeypat
     commands = []
     monkeypatch.setattr(target.command_pub, 'publish', commands.append)
     target.engine.disable('preserve this stop reason', stop_kind=getattr(StopKind, kind))
-    assert target.on_dynamic_joint_state(feedback_message(
+    assert target.on_joint_state(feedback_message(
         source.get_clock().now().to_msg(), [0.] * len(JOINTS), 1))
     target.tick()
     assert target.engine.status == 'preserve this stop reason'
@@ -230,7 +226,7 @@ def test_fresh_feedback_does_not_overwrite_a_disabled_reason(ros_pair, monkeypat
     assert not commands
 
 
-def test_cached_can_samples_expire_despite_fresh_ros_heartbeats(ros_pair, monkeypatch):
+def test_fresh_host_stamps_are_new_samples_without_per_joint_caching(ros_pair, monkeypatch):
     from bar_teleop_vr import vr_teleop
 
     target, _, _, _ = ros_pair
@@ -240,20 +236,16 @@ def test_cached_can_samples_expire_despite_fresh_ros_heartbeats(ros_pair, monkey
         now=lambda: rclpy.time.Time(nanoseconds=round(clock.now * 1e9))))
 
     def receive():
-        return target.on_dynamic_joint_state(feedback_message(
-            target.get_clock().now().to_msg(), [0.] * len(JOINTS), 1))
+        return target.on_joint_state(feedback_message(
+            target.get_clock().now().to_msg(), [0.] * len(JOINTS)))
 
     assert receive()
     first_time = target.engine.state_time
     clock.now += .1
     assert receive()
-    assert target.engine.state_time == first_time
-    target.engine.enabled = True
-    clock.now += .1
-    assert receive() is False
-    assert not target.engine.enabled
-    assert 'CAN feedback timeout' in target.engine.status
-    assert target.hardware_effort is None
+    # The new driver has no per-joint sequence, so a fresh host stamp is a new
+    # acquisition instead of a cached CAN sample.
+    assert target.engine.state_time > first_time
 
 
 @pytest.fixture
@@ -287,8 +279,8 @@ def ros_pair(tmp_path, monkeypatch):
 
 def test_mit_contract_clutch_and_source_loss(ros_pair):
     target, source, executor, _ = ros_pair
-    assert target.preview_pub.topic_name != target.resolve_topic_name('lite/joint_states')
-    state_pub = source.create_publisher(DynamicJointState, 'lite/dynamic_joint_states', 1)
+    assert target.preview_pub.topic_name != target.resolve_topic_name('joint_states')
+    state_pub = source.create_publisher(JointState, 'joint_states', 1)
     input_pub = source.create_publisher(messages.VRState, 'vr/input', qos_profile_sensor_data)
     commands = []
     sub = source.create_subscription(
@@ -301,10 +293,7 @@ def test_mit_contract_clutch_and_source_loss(ros_pair):
     frame.left_valid = frame.right_valid = True
     frame.left_pose.orientation.w = frame.right_pose.orientation.w = 1.0
 
-    feedback_sequence = 0
-
     def pump(seconds, *, vr=True, feedback=True):
-        nonlocal feedback_sequence
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             stamp = source.get_clock().now().to_msg()
@@ -312,8 +301,7 @@ def test_mit_contract_clutch_and_source_loss(ros_pair):
                 frame.header.stamp = stamp
                 input_pub.publish(frame)
             if feedback:
-                feedback_sequence += 1
-                state_pub.publish(feedback_message(stamp, q0, feedback_sequence))
+                state_pub.publish(feedback_message(stamp, q0))
             executor.spin_once(timeout_sec=0.005)
 
     def enable(value=True):
@@ -461,7 +449,7 @@ def test_hardware_preview_cannot_refresh_missing_actual_feedback(ros_pair):
     subscription = source.create_subscription(
         JointState, 'vr/preview_joint_states', previews.append, 1)
     state = feedback_message(source.get_clock().now().to_msg(), [0.] * len(JOINTS), 1)
-    target.on_dynamic_joint_state(state)
+    target.on_joint_state(state)
     last_actual_state_time = target.engine.state_time
     frame = messages.VRState()
     frame.header.frame_id = 'test_operator'
@@ -493,7 +481,7 @@ def test_persistent_reference_epoch_stops_following_even_if_invalid_transition_i
     def receive_sample(epoch, follow):
         nonlocal sequence
         sequence += 1
-        target.on_dynamic_joint_state(feedback_message(
+        target.on_joint_state(feedback_message(
             source.get_clock().now().to_msg(), [0.] * len(JOINTS), sequence))
         sample = DeviceSample(
             acquired_ns=source.get_clock().now().nanoseconds,
@@ -626,26 +614,26 @@ def test_reordered_status_sample_cannot_latch_a_permanent_fault_before_arming(ro
     # sequence number. It must not become a latched fault whose text would
     # never clear, and it must never be shown as fresh measured data.
     stale = feedback_message(source.get_clock().now().to_msg(), [0.] * len(JOINTS), 5)
-    assert target.on_dynamic_joint_state(stale)
+    assert target.on_joint_state(stale)
     newer = feedback_message(source.get_clock().now().to_msg(), [0.] * len(JOINTS), 6)
-    assert target.on_dynamic_joint_state(newer)
+    assert target.on_joint_state(newer)
     assert target.engine.stop_kind is StopKind.STARTUP
     reordered = feedback_message(stale.header.stamp, [0.] * len(JOINTS), 7)
-    assert target.on_dynamic_joint_state(reordered) is False
+    assert target.on_joint_state(reordered) is False
     assert target.engine.stop_kind is StopKind.STARTUP
     assert target._hardware_display is None
     assert not np.isfinite(target.engine.state_time)
     # A genuinely newer sample restores readiness instead of leaving the
     # operator with a fault message that no action can clear.
     restored = feedback_message(source.get_clock().now().to_msg(), [0.] * len(JOINTS), 8)
-    assert target.on_dynamic_joint_state(restored)
+    assert target.on_joint_state(restored)
     assert np.isfinite(target.engine.state_time)
 
 
 def test_reordered_feedback_stops_a_running_engine_instead_of_being_ignored(ros_pair):
     target, source, _, _ = ros_pair
     message = feedback_message(source.get_clock().now().to_msg(), [0.] * len(JOINTS), 1)
-    assert target.on_dynamic_joint_state(message)
+    assert target.on_joint_state(message)
     frame = messages.VRState()
     frame.header.frame_id = 'test_operator'
     frame.header.stamp = source.get_clock().now().to_msg()
@@ -654,6 +642,6 @@ def test_reordered_feedback_stops_a_running_engine_instead_of_being_ignored(ros_
     target.on_input(frame)
     assert target.engine.enable(time.monotonic())[0]
     reordered = feedback_message(message.header.stamp, [0.] * len(JOINTS), 2)
-    assert target.on_dynamic_joint_state(reordered) is False
+    assert target.on_joint_state(reordered) is False
     assert not target.engine.enabled
     assert 'out-of-order' in target.engine.status

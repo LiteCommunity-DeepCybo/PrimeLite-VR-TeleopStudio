@@ -276,8 +276,8 @@ shoulder_pitch `90/5`、shoulder_roll `70/4`、shoulder_yaw `45/3`、elbow_pitch
 ## 7. 核心输出、真机反馈与控制服务
 
 - 订阅 `vr/input`：VRState，BEST_EFFORT、VOLATILE、KEEP_LAST depth 1。
-- hardware 与 policy 订阅 `lite/dynamic_joint_states`：`control_msgs/msg/DynamicJointState`，sensor-data QoS depth 5。
-  当前核心没有建立 `lite/joint_states` 订阅；`joint_states_topic` 保留用于反馈/预览话题隔离校验，不能靠普通 JointState 心跳认证真机新鲜度。
+- hardware 与 policy 订阅 `joint_states`：`sensor_msgs/msg/JointState`，sensor-data QoS depth 5。
+  新底层 `lite_driver` 只导出 `position`/`velocity`/`effort` 三个 state interface，由 `joint_state_broadcaster` 汇总发布 `/joint_states`；真机新鲜度由 header 时间戳与发布者 GID 认证，不再依赖 DynamicJointState 的序列/年龄元数据。
 - 仅 hardware 发布 `lite_bridge/motion_command`，类型为 [`robstride_msgs/msg/MotionCommand`](../../dependencies/lite_motor_controller/robstride_msgs/msg/MotionCommand.msg)，RELIABLE、VOLATILE、depth 1。
 - 发布 `vr/preview_joint_states`：`sensor_msgs/msg/JointState`，RELIABLE、VOLATILE、depth 1。
   preview/simulation 是目标/模拟状态；hardware 和 policy 是认证 CAN 实测诊断姿态，header.frame_id 为 `hardware_measured_diagnostic`，过期后停止刷新。
@@ -294,10 +294,10 @@ shoulder_pitch `90/5`、shoulder_roll `70/4`、shoulder_yaw `45/3`、elbow_pitch
 
 <a id="feedback"></a>
 
-真机反馈每个受控关节须提供有限的 `position`、`velocity`、`effort`、`feedback_age_s`、`feedback_sequence`。
-名称不得重复，须覆盖完整控制清单；age 非负，sequence 为 `1..2^53` 内整数。
-相同序号不能改变值或刷新原接收时间；序号回退需重启 VR 会话。认证年龄包括消息年龄及主机 CAN 接收年龄，不证明电机内部采样时刻。
-驱动/控制器应提供真实这些字段；详情见 [反馈验证](bar_teleop_vr_core/bar_teleop_vr/feedback.py)。
+真机反馈每个受控关节须提供有限的 `position`；`velocity`/`effort` 缺省按 0 处理。
+名称不得重复，须覆盖完整控制清单。新鲜度由 `sensor_msgs/JointState` 的 header 时间戳认证：
+过期、回退或重复的时间戳都会被拒绝；发布者 GID 变化（驱动/广播器重启）需重启 VR 会话。
+详情见 [反馈验证](bar_teleop_vr_core/bar_teleop_vr/feedback.py)。
 
 直接控制真机使用 MIT 协议。VR 核心是会话内唯一的关节命令发布者，消息含 `header`、`source=teleop`、`mode=MODE_MIT`、`joint_names` 和等长的 `position/velocity/effort/kp/kd`。默认每侧七个角关节的顺序为 shoulder_pitch、shoulder_roll、shoulder_yaw、elbow_pitch、wrist_yaw、wrist_roll、wrist_pitch，左臂在前。含夹爪的配置另附 left_gripper、right_gripper。角关节使用 rad，夹爪使用 m（0 到 0.047），velocity 和 effort 设为零。
 

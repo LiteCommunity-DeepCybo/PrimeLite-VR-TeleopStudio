@@ -823,20 +823,19 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(configure['joints'], list(reversed(ARM_JOINTS)))
         self.assertEqual(configure['robot_description_topic'],
                          self.session.hardware_description_topic)
-        self.assertRegex(configure['robot_description_topic'],
-                         r'^/vr_hardware/session_[0-9a-f]{32}/robot_description$')
+        self.assertEqual(configure['robot_description_topic'], '/robot_description')
         self.assertTrue(configure['cancelled']())
         args = self.popen.call_args.args[0]
         self.assertEqual(args[3], 'quest.launch.py')
         self.assertIn('mode:=hardware', args)
         self.monitor.shutdown_hardware.assert_called_once()
 
-    def test_hardware_model_topic_is_unique_and_shared_with_the_owned_stack(self):
+    def test_hardware_model_uses_standard_robot_description_topic(self):
         from ament_index_python.packages import get_package_prefix
 
-        first_topic = self.session.hardware_description_topic
+        self.assertEqual(self.session.hardware_description_topic, '/robot_description')
         other = backend.Session(root=self.root)
-        self.assertNotEqual(other.hardware_description_topic, first_topic)
+        self.assertEqual(other.hardware_description_topic, '/robot_description')
         options = self.hardware_options()
         prefix = self.root / 'install-vr/lite_bringup'
         reason = '运动已锁止：运行期间机器人模型改变；SHA256 first -> second'
@@ -852,8 +851,8 @@ class SessionTest(unittest.TestCase):
         real_launch = next(c.args[0] for c in self.popen.call_args_list
                            if 'lite_bringup.launch.py' in c.args[0])
         topic = self.monitor.configure.call_args.kwargs['robot_description_topic']
-        self.assertEqual(topic, first_topic)
-        self.assertIn('robot_description_topic:=' + topic, real_launch)
+        self.assertEqual(topic, '/robot_description')
+        self.assertNotIn('robot_description_topic:=', real_launch)
         vr_launch = next(c.args[0] for c in self.popen.call_args_list
                          if 'pico.launch.py' in c.args[0])
         vr_config = next(arg.removeprefix('config_file:=') for arg in vr_launch
@@ -864,7 +863,7 @@ class SessionTest(unittest.TestCase):
         self.monitor.control.assert_not_called()
         log_path, = (self.root / 'log-vr/launcher').glob('*.log')
         saved_log = log_path.read_text()
-        self.assertIn('本次真机独立模型话题：' + topic, saved_log)
+        self.assertIn('本次真机模型话题：/robot_description', saved_log)
         self.assertIn('会话状态：' + reason, saved_log)
 
     def test_simulation_does_not_use_the_hardware_model_topic(self):

@@ -15,7 +15,6 @@ import sys
 import tempfile
 import threading
 import time
-import uuid
 
 from vr_devices import device_family, identify_kind, identify_model, MODEL_LABELS
 
@@ -292,8 +291,10 @@ class Session:
         self.logfile = None
         self.hardware_started = False
         self.can_reservation = None
-        self.hardware_description_topic = (
-            '/vr_hardware/session_' + uuid.uuid4().hex + '/robot_description')
+        # The new lite_bringup always publishes the standard /robot_description
+        # (no bespoke topic remapping), so the hardware session reads that topic
+        # instead of minting a unique one per session.
+        self.hardware_description_topic = '/robot_description'
 
     def stop(self, reason='调用方请求停止'):
         # The GUI or a signal requests cancellation. Only the session worker writes the log.
@@ -869,7 +870,7 @@ class Session:
         prepare_can(self, config, Path(get_package_prefix('lite_bringup')))
         self._check_cancel()
         self.emit('stage', '正在启动 lite_motor_controller 真机栈（零力矩初始状态）…')
-        args = mc_launch_args(options, config, self.hardware_description_topic)
+        args = mc_launch_args(options, config)
         self._spawn('机器人', args, cwd=self.root)
         self.hardware_started = True
 
@@ -908,7 +909,7 @@ class Session:
                     f'{options.parameters["simulation_return_acceleration"]:g} rad/s²，'
                     f'180° 行程标称 {options.parameters["simulation_return_duration_s"]:g} 秒。')
             else:
-                self._log('本次真机独立模型话题：' + self.hardware_description_topic)
+                self._log('本次真机模型话题：' + self.hardware_description_topic)
                 self._log(
                     '真机跟随：最大关节速度 '
                     f'{options.parameters["max_joint_speed"]:g} rad/s；平滑时间 '

@@ -135,14 +135,14 @@ class RobotToolsTest(unittest.TestCase):
         from ros2launch.api.api import parse_launch_arguments
         parsed = dict(parse_launch_arguments(args[4:]))
         self.assertEqual(parsed['mode'], 'arms')
-        self.assertEqual(parsed['raw_calibration'], 'true')
         self.assertEqual(parsed['enable_on_activate'], 'false')
         self.assertEqual(parsed['start_mode_mux'], 'false')
         self.assertEqual(parsed['can_interface_left'], json.loads(self.hardware.read_text())['buses']['can_interface_left'])
-        self.assertEqual(parsed['robot_description_topic'], self.session.robot_description_topic)
-        self.assertRegex(parsed['robot_description_topic'],
-                         r'^/vr_calibration/session_[0-9a-f]{32}/robot_description$')
-        self.assertNotIn('calibration_file', parsed)
+        self.assertTrue(parsed['calibration_file'].endswith('identity.yaml'))
+        self.assertNotIn('raw_calibration', parsed)
+        self.assertNotIn('robot_description_topic', parsed)
+        self.assertNotIn('joint_state_topic', parsed)
+        self.assertNotIn('dynamic_joint_state_topic', parsed)
         self.assertFalse(self.session.hardware_started)
         self.monitor.shutdown_hardware.assert_not_called()
         self.monitor.ensure_idle.assert_called_once()
@@ -166,18 +166,15 @@ class RobotToolsTest(unittest.TestCase):
                     robot_description_topic=self.session.robot_description_topic,
                     hardware_config=self.hardware)
 
-    def test_each_calibration_uses_a_new_model_topic_shared_by_launch_and_capture(self):
-        topics = []
-        for _ in range(2):
-            self.assertTrue(self.session.run(self.options))
-            topic = self.session.robot_description_topic
-            topics.append(topic)
-            self.assertIn('robot_description_topic:=' + topic,
+    def test_calibration_uses_standard_robot_description_topic(self):
+        self.assertTrue(self.session.run(self.options))
+        self.assertEqual(self.session.robot_description_topic, '/robot_description')
+        self.assertNotIn('robot_description_topic:=',
                           self.session._spawn.call_args.args[1])
-            self.assertEqual(
-                self.session._spawn_calibrator.call_args.kwargs['robot_description_topic'], topic)
-            self.assertIn(('log', '本次标定独立模型话题：' + topic), self.events)
-        self.assertNotEqual(topics[0], topics[1])
+        self.assertEqual(
+            self.session._spawn_calibrator.call_args.kwargs['robot_description_topic'],
+            '/robot_description')
+        self.assertIn(('log', '本次标定模型话题：/robot_description'), self.events)
 
     def test_quick_arms_uses_automatic_save_and_prepares_can_before_hardware(self):
         order = []

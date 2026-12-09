@@ -4,36 +4,12 @@
 
 默认打开网页控制台（`./start_vr.sh`，本机浏览器 `http://127.0.0.1:8766/`）；运行 `./start_vr.sh gui` 打开 Tk 控制台。两者共用同一状态机与同一份 `lite_config/vr_gui.json`。
 
-> **本分支为「上层-only」发行版（`-dl`）**：只包含上层（`bar_teleop/` 遥操层、启动/构建脚本与文档），
-> **不含底层 `dependencies/`**（电机控制层、ROS 包、设备安装器）。使用前请把底层目录放到本目录下，
-> 命名为 `dependencies/`（与 `bar_teleop/` 同级）。参见下方「上层分支：与底层目录并列放置」。
+> **本分支（`-dl-OK`）已把封装好的底层接入 `dependencies/`**（`lite_motor_controller` 7 包、
+`lite_abstract_policy_source`、`lite_move_controller`、`lite_moveit2`、`lite_mcp_server`、
+`lite_vision_ros2`，以及遥操所需的 `bar_msgs` / `lite_urdf` / `device_installers`），是**完整工作区**，
+无需再外挂底层目录，直接一键安装、编译、启动即可。
 
-## 上层分支：与底层目录并列放置（-dl）
 
-本分支需要底层目录才能构建与运行。所需底层目录与完整版
-`PrimeLite-VR-TeleopStudio-v2.2.0` 里的 `dependencies/` 完全一致（也可按
-[SOURCE-VERSIONS.json](SOURCE-VERSIONS.json) 的固定 commit 从对应仓库获取）。
-
-把底层目录与本目录**并列放置**后，二选一即可用：
-
-```bash
-# 方式一：软链（推荐，底层目录可在别处单独维护）
-ln -s ../<你的底层目录名> dependencies
-
-# 方式二：直接复制进本目录（与 bar_teleop/ 同级）
-cp -a ../PrimeLite-VR-TeleopStudio-v2.2.0/dependencies ./dependencies
-```
-
-完成后照常使用：
-
-```bash
-./start_vr.sh            # 默认网页控制台
-./start_vr.sh gui        # Tk 控制台
-./install_vr.sh          # 首次一键安装依赖并编译
-./build_vr.sh            # 更新源码后重建
-```
-
-未放置 `dependencies/` 前，`./start_vr.sh` / `./build_vr.sh` / `./install_vr.sh` 会因找不到底层包而报错。
 
 使用 PICO 4 Ultra、PICO 5 Space Pro Enterprise、Meta Quest 3 或 Meta Quest 3S 的手柄，在 RViz 中操控虚拟 Lite，或通过 ROS 2 操控真实双臂与夹爪。图形界面和终端共用设备连接、参数校验、运动接入与停止流程。
 
@@ -41,7 +17,7 @@ cp -a ../PrimeLite-VR-TeleopStudio-v2.2.0/dependencies ./dependencies
 
 ## 安装与启动
 
-在本目录执行。部署基线为 Ubuntu 24.04 x86-64 和 ROS 2 Jazzy。（本分支需先放好底层 `dependencies/`，见上方说明。）安装器负责系统依赖、专用 Python 环境、工作区编译与检查。
+在本目录执行。部署基线为 Ubuntu 24.04 x86-64 和 ROS 2 Jazzy。安装器负责系统依赖、专用 Python 环境、工作区编译与检查。
 
 ```bash
 ./start_vr.sh

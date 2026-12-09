@@ -93,7 +93,7 @@ def main(argv=None):
     load('robstride_msgs.msg', 'MotionCommand')
     load('robstride_msgs.srv', 'SetMode')
     load('controller_manager_msgs.srv', 'ListControllers')
-    load('control_msgs.msg', 'DynamicJointState')
+    load('sensor_msgs.msg', 'JointState')
     load('tf2_ros', 'TransformBroadcaster')
     load('tf2_ros', 'Buffer')
     load('bar_teleop_vr.tracking_tf', 'TrackingTFBroadcaster')

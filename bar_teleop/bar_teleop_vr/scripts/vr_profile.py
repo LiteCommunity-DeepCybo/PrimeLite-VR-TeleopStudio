@@ -77,8 +77,8 @@ ARM_JOINTS = tuple(f'{side}_{joint}' for side in ('left', 'right') for joint in 
     'wrist_yaw', 'wrist_roll', 'wrist_pitch'))
 GRIPPER_JOINTS = ('left_gripper', 'right_gripper')
 STANDARD_TOPICS = {
-    'input_topic': 'vr/input', 'joint_states_topic': 'lite/joint_states',
-    'dynamic_joint_states_topic': 'lite/dynamic_joint_states',
+    'input_topic': 'vr/input', 'joint_states_topic': 'joint_states',
+    'dynamic_joint_states_topic': 'dynamic_joint_states',
     'command_topic': 'lite_bridge/motion_command',
     'preview_topic': 'vr/preview_joint_states',
 }

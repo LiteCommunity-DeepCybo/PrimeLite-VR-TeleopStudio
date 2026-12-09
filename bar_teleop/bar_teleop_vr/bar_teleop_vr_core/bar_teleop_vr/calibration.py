@@ -19,7 +19,6 @@ replaced. A failed check writes nothing and prints the per-axis reason.
 """
 
 import argparse
-import copy
 from dataclasses import dataclass
 import hashlib
 import json
@@ -39,7 +38,6 @@ import xml.etree.ElementTree as ET
 from bar_teleop_ik.model import ARM_JOINTS, JOINTS
 import yaml
 
-from .feedback import HardwareFeedback
 from .postures import DEMO_HOME
 
 
@@ -67,6 +65,13 @@ PROGRESS_TOTAL = len(PROGRESS_STAGES)
 # from the fixed transmission ratio, so the span can never be under-swept.
 GRIPPER_OPEN_SPAN_DEG = 330.
 GRIPPER_SPAN_TOLERANCE_DEG = 5.
+
+# Probe endpoints used by the reference calibrate.launch.py to recover a
+# gripper's direction-applied raw position from its metre-space opening.
+# With ±100 rad the driver's clamp never engages, so the opening can be inverted
+# exactly. These must match lite_calibration.GRIPPER_PROBE_CLOSED/_OPEN.
+GRIPPER_PROBE_CLOSED = -100.0
+GRIPPER_PROBE_OPEN = 100.0
 
 
 @dataclass(frozen=True)
@@ -523,21 +528,67 @@ def save_calibration(path, entries, existing, *, cancelled=lambda: False):
     return backup
 
 
+def sample_value_from_joint(spec, joint_position):
+    """Convert a ``/joint_states`` position into the raw sample for calibration.
+
+    This mirrors ``lite_calibration.calibration.sample_value_from_joint``:
+
+    * arm joints are published in joint coordinates under the identity
+      calibration (``homing_offset=0``, turn folding off), so
+      ``raw = direction * position``;
+    * the Lite driver publishes gripper openings in metres, so the direction-
+      applied raw position is recovered from the probe endpoints;
+    * the legacy ``bar_robstride`` backend publishes the direction-applied raw
+      position directly, so it is used unchanged.
+    """
+    if spec.is_gripper:
+        if spec.motor_controller:
+            return gripper_raw_from_joint(spec, joint_position)
+        return float(joint_position)
+    return spec.direction * float(joint_position)
+
+
+def gripper_raw_from_joint(spec, joint_position,
+                           probe_closed=GRIPPER_PROBE_CLOSED,
+                           probe_open=GRIPPER_PROBE_OPEN):
+    """Recover a Lite gripper's direction-applied raw position from its opening.
+
+    Inverts the driver's probe mapping exactly:
+
+        opening    = (joint - lower) / (upper - lower)
+        signed_raw = probe_closed + opening * (probe_open - probe_closed)
+
+    The probe endpoints are wide enough that the driver's clamp never engages,
+    so the inversion is exact. A saturated opening (already clamped) means the
+    bringup did not mount the probe calibration file.
+    """
+    if not (math.isfinite(spec.lower) and math.isfinite(spec.upper)):
+        raise ValueError(f'{spec.name}: 夹爪缺少 lower/upper 限位，无法反解原始位置')
+    span = spec.upper - spec.lower
+    if not math.isfinite(span) or span <= 0.0:
+        raise ValueError(f'{spec.name}: 夹爪 upper_limit 必须大于 lower_limit')
+    if not math.isfinite(joint_position):
+        raise ValueError(f'{spec.name}: 开度非有限值')
+    opening = (joint_position - spec.lower) / span
+    if opening <= 1e-9 or opening >= 1.0 - 1e-9:
+        raise ValueError(
+            f'{spec.name}: 开度 {opening:.6f} 已贴到端点，原始位置不可反推；'
+            '通常意味着 bringup 未挂夹爪探针标定文件')
+    return probe_closed + opening * (probe_open - probe_closed)
+
+
 class CalibrationCollector:
-    """Pure capture: only complete, newly received CAN snapshots count as samples."""
+    """Pure capture: only complete, newly received joint snapshots count as samples."""
 
     def __init__(self, specs, method):
         if method not in ('ii_pose', 'range'):
             raise ValueError('method must be ii_pose or range')
         self.specs, self.method = dict(specs), method
-        self.feedback = HardwareFeedback(tuple(specs), FEEDBACK_TIMEOUT)
         self.last_stamp_ns = 0
         self.last_fresh = -math.inf
         self.latest = None
         self.error = ''
-        self.restart_required = False
         self.active = False
-        self._counted = {}
         self.begin(0.)
         self.active = False
 
@@ -548,7 +599,6 @@ class CalibrationCollector:
         self.count = 0
         self.capture_error = ''
         self.finished = None
-        self._counted = {name: value[0] for name, value in self.feedback._samples.items()}
         self.active = True
 
     def freeze(self, now=None):
@@ -559,43 +609,40 @@ class CalibrationCollector:
         stamp = message.header.stamp
         stamp_ns = stamp.sec * 1_000_000_000 + stamp.nanosec
         try:
-            if self.restart_required:
-                raise ValueError('CAN sequence regressed; restart calibration session')
             if (stamp_ns <= self.last_stamp_ns or stamp_ns <= 0
                     or not math.isfinite(source_age_s)
                     or not 0 <= source_age_s <= FEEDBACK_TIMEOUT):
                 raise ValueError('stale, duplicate or invalid ROS feedback timestamp')
-            if any(spec.motor_controller for spec in self.specs.values()):
-                # MC exposes ordinary positions in joint coordinates (including
-                # prismatic metres). Calibration needs direction * raw radians.
-                message = copy.deepcopy(message)
-                for values in message.interface_values:
-                    raw = values.interface_names.index('signed_raw_position')
-                    pos = values.interface_names.index('position')
-                    values.values[pos] = values.values[raw]
-            snapshot = self.feedback.accept(message, now=now, source_age_s=source_age_s)
+            names = list(message.name)
+            positions = list(message.position)
+            if (len(names) != len(positions) or len(set(names)) != len(names)
+                    or not set(self.specs).issubset(names)):
+                raise ValueError('incomplete or duplicate hardware feedback')
+            by_name = dict(zip(names, positions))
+            raw_values = {}
+            for name, spec in self.specs.items():
+                try:
+                    value = sample_value_from_joint(spec, by_name[name])
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f'{name}: {exc}') from exc
+                if not math.isfinite(value):
+                    raise ValueError(f'{name}: nonfinite hardware feedback')
+                raw_values[name] = value
         except (ValueError, TypeError, AttributeError) as exc:
             self.error = str(exc)
-            if 'sequence regressed' in self.error:
-                self.restart_required = True
             if self.active and self.method == 'ii_pose':
                 self.capture_error = self.error
             return False
         self.last_stamp_ns = stamp_ns
-        self.latest = snapshot
-        sequences = {name: value[0] for name, value in self.feedback._samples.items()}
-        if not all(sequences[name] > self._counted.get(name, 0) for name in self.specs):
-            return False
-        self._counted = sequences
         self.last_fresh = now
         self.error = ''
-        if not self.active or snapshot.acquired_at < self.started:
+        if not self.active or now - source_age_s < self.started:
             return True
         if self.method == 'ii_pose' and self.count and now - self._last_capture > FEEDBACK_TIMEOUT:
             self.capture_error = 'CAN feedback gap during reference capture; retry'
         self._last_capture = now
         self.count += 1
-        for name, value in zip(snapshot.names, snapshot.positions):
+        for name, value in raw_values.items():
             low, high = self.extrema[name]
             self.extrema[name] = [min(low, value), max(high, value)]
             if self.method == 'ii_pose' and len(self.samples[name]) < 2000:
@@ -604,8 +651,6 @@ class CalibrationCollector:
 
     def _require_reference_capture(self, label):
         """Quick-method capture gates shared by the arm pose and closed gripper."""
-        if self.restart_required:
-            raise ValueError('hardware feedback sequence regressed; restart calibration session')
         if self.capture_error:
             raise ValueError(self.capture_error)
         if self.count < 20:
@@ -617,8 +662,6 @@ class CalibrationCollector:
         names = tuple(names if names is not None else ARM_JOINTS)
         if not names:
             return {}
-        if self.restart_required:
-            raise ValueError('hardware feedback sequence regressed; restart calibration session')
         if self.method == 'ii_pose':
             self._require_reference_capture('参考零位')
         entries = {}
@@ -633,8 +676,8 @@ class CalibrationCollector:
                     raise ValueError(f'{name}: II-pose reference is outside configured limits')
                 if high - low >= ENCODER_TOLERANCE:
                     raise ValueError(f'{name}: II-pose moved at least 1 degree; retry')
-                offset = spec.direction * (
-                    statistics.median(self.samples[name]) - references[name])
+                # raw = direction * q, so offset = raw - direction * reference.
+                offset = statistics.median(self.samples[name]) - spec.direction * references[name]
             else:
                 span = high - low
                 expected = spec.upper - spec.lower
@@ -644,7 +687,13 @@ class CalibrationCollector:
                 if span > 1.05 * expected + ENCODER_TOLERANCE:
                     raise ValueError(
                         f'{name}: sweep exceeds 105% + 1 degree; verify hardware/model')
-                offset = spec.direction * ((low - spec.lower) + (high - spec.upper)) / 2.
+                # raw = direction * q; map the extrema back to the joint side the
+                # same way lite_calibration.solve_homing_offset does.
+                joint_lo = spec.direction * low
+                joint_hi = spec.direction * high
+                if joint_lo > joint_hi:
+                    joint_lo, joint_hi = joint_hi, joint_lo
+                offset = spec.direction * ((joint_lo - spec.lower) + (joint_hi - spec.upper)) / 2.
             entries[name] = {'id': spec.can_id, 'direction': spec.direction,
                              'homing_offset': float(offset)}
         return entries
@@ -658,8 +707,6 @@ class CalibrationCollector:
         endpoint (highest for the legacy backend) while the gripper is swept
         from slightly open to closed.
         """
-        if self.restart_required:
-            raise ValueError('hardware feedback sequence regressed; restart calibration session')
         if stable:
             self._require_reference_capture('夹爪闭合端')
         entries = {}
@@ -690,10 +737,10 @@ class CalibrationNode:
 
     def __init__(self, robot_mode, *, context=None,
                  robot_description_topic='/robot_description'):
-        from control_msgs.msg import DynamicJointState
         from rclpy.node import Node
         from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
         from rclpy.qos import qos_profile_sensor_data
+        from sensor_msgs.msg import JointState
         from std_msgs.msg import String
         self.node = Node('calibrate_vr', context=context)
         self.robot_mode = robot_mode
@@ -709,7 +756,7 @@ class CalibrationNode:
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                        reliability=ReliabilityPolicy.RELIABLE))
         self._state_sub = self.node.create_subscription(
-            DynamicJointState, '/lite/dynamic_joint_states',
+            JointState, '/joint_states',
             self._feedback, qos_profile_sensor_data)
 
     def _source(self, topic):
@@ -767,7 +814,7 @@ class CalibrationNode:
             if self.collector is None or self.fatal:
                 return
             try:
-                self._source('/lite/dynamic_joint_states')
+                self._source('/joint_states')
             except ValueError as exc:
                 self._fault(str(exc))
                 return
@@ -897,7 +944,7 @@ def _interactive(adapter, args, cancelled):
         time.sleep(.02)
     else:
         detail = collector.error if collector is not None else '没有 raw robot_description'
-        raise ValueError('等待有效 CAN DynamicJointState 超时：' + detail)
+        raise ValueError('等待有效 /joint_states 反馈超时：' + detail)
     selected = {name: spec for name, spec in collector.specs.items()
                 if joint_group == 'all' or spec.is_gripper == (joint_group == 'grippers')}
     if not selected:
@@ -935,9 +982,8 @@ def _interactive(adapter, args, cancelled):
 
     def fresh():
         with adapter.lock:
-            if adapter.fatal or collector.restart_required:
-                raise ValueError(
-                    adapter.fatal or 'CAN sequence regressed; restart calibration session')
+            if adapter.fatal:
+                raise ValueError(adapter.fatal)
             if time.monotonic() - collector.last_fresh > FEEDBACK_TIMEOUT:
                 raise ValueError('CAN 反馈中断，请恢复后重试')
 
@@ -991,8 +1037,8 @@ def _interactive(adapter, args, cancelled):
         arms = [name for name in names if not collector.specs[name].is_gripper]
         grippers = [name for name in names if collector.specs[name].is_gripper]
         with adapter.lock:
-            if adapter.fatal or collector.restart_required:
-                raise ValueError(adapter.fatal or 'CAN counter regressed; restart session')
+            if adapter.fatal:
+                raise ValueError(adapter.fatal)
             entries = {}
             if arms:
                 if args.method == 'ii_pose' and saved_arms:
@@ -1060,9 +1106,8 @@ def _interactive(adapter, args, cancelled):
 
     attempts = 0
     while not cancelled():
-        if adapter.fatal or collector.restart_required:
-            raise ValueError(
-                adapter.fatal or 'CAN sequence regressed; restart calibration session')
+        if adapter.fatal:
+            raise ValueError(adapter.fatal)
         attempts += 1
         if attempts > MAX_CAPTURE_ATTEMPTS:
             message = f'连续 {MAX_CAPTURE_ATTEMPTS} 次采集未通过，本次未写入标定；请检查姿态、接线后重新开始'
@@ -1127,9 +1172,8 @@ def _interactive(adapter, args, cancelled):
                 gripper_sources=gripper_sources), flush=True)
         if not auto_save:
             while not cancelled():
-                if adapter.fatal or collector.restart_required:
-                    raise ValueError(
-                        adapter.fatal or 'CAN sequence regressed; restart calibration session')
+                if adapter.fatal:
+                    raise ValueError(adapter.fatal)
                 response = prompt(
                     'menu', '保存：1全部 2双臂 3夹爪 4指定CAN ID；r重新采集；Enter取消退出。')
                 if response in ('', '\x1b'):

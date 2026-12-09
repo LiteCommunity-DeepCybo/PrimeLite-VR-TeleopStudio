@@ -106,7 +106,7 @@ class CalibrationSession(_RobotToolSession):
         self._prompt = 'closed'
         self._prompt_lock = threading.Lock()
         self._output_buffer = ''
-        self.robot_description_topic = None
+        self.robot_description_topic = '/robot_description'
         self.calibration_error = ''
         self.calibration_progress = None
         self.calibration_result = None
@@ -382,16 +382,17 @@ class CalibrationSession(_RobotToolSession):
             self._log('本次标定方式：' + label)
             self._progress('prepare',
                            f'即将开始{label}。确认机器人、固定底座并托稳空载双臂。')
-            self.robot_description_topic = (
-                '/vr_calibration/session_' + uuid.uuid4().hex + '/robot_description')
-            self._log('本次标定独立模型话题：' + self.robot_description_topic)
+            # The new bringup publishes the standard /robot_description, so the
+            # calibrator reads that instead of a per-session bespoke topic.
+            self.robot_description_topic = '/robot_description'
+            self._log('本次标定模型话题：' + self.robot_description_topic)
             require_free_can([config['buses']['can_interface_' + s] for s in ('left', 'right')])
             prepare_can(self, config, prefix)
             self._check_cancel()
             self.emit('stage', '正在启动 ROS 零力矩标定硬件堆栈…')
             self._progress('connect', '正在检查两路 CAN 并启动标定驱动。')
             launch = self._spawn('标定硬件', mc_launch_args(
-                options, config, self.robot_description_topic, calibration=True), cwd=self.root)
+                options, config, calibration=True), cwd=self.root)
             self._wait_calibration_ready(launch)
             calibrator, reader = self._spawn_calibrator(
                 output, method=method, robot_mode=options.robot_mode,

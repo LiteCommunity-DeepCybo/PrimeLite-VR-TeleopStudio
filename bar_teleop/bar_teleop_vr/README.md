@@ -2,8 +2,7 @@
 
 适用于小卓VR遥操平台 v2.2.0。以下命令从含有 `start_vr.sh` 的项目根目录执行。
 
-> 本分支（`-dl`）不含底层 `dependencies/`：请先按根目录 README「上层分支：与底层目录并列放置」放好
-> 底层目录，再执行下面的安装/启动命令。
+> 本分支（`-dl-OK`）已内置封装好的底层 `dependencies/`，是完整工作区，可直接安装/编译/启动。
 
 <a id="quickstart"></a><a id="prepare"></a><a id="install-oneclick"></a><a id="selfcheck"></a>
 

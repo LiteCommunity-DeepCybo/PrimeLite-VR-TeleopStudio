@@ -121,7 +121,7 @@ def test_simulation_moves_both_arms_and_keeps_internal_state_without_hardware(
     assert target.engine.enabled and target.simulation and not target.hardware
     assert target.command_pub is None
     assert not target.get_publishers_info_by_topic('lite_bridge/motion_command')
-    assert not target.get_subscriptions_info_by_topic('lite/joint_states')
+    assert not target.get_subscriptions_info_by_topic('joint_states')
     frame.left_follow = frame.right_follow = True
     frame.left_trigger = frame.right_trigger = 1.0
     pair.pump(0.05)

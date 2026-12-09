@@ -1,8 +1,15 @@
-"""Validate coherent hardware snapshots with host CAN receipt metadata.
+"""Validate coherent hardware snapshots from the joint state broadcaster.
 
-JointState publication stamps alone cannot distinguish cached motor values from
-new CAN status. The driver exposes each sample's sequence and host receipt age
-on DynamicJointState. This proves host receipt, not the device sampling time.
+The new Lite driver exports only ``position``/``velocity``/``effort`` state
+interfaces, so the ``sensor_msgs/JointState`` broadcast by
+``joint_state_broadcaster`` is the sole feedback source. Host receipt freshness
+comes from the message header stamp (``source_age_s``), matching the reference
+``lite_calibration``; the per-joint ``feedback_age_s``/``feedback_sequence``
+metadata no longer exists.
+
+Source regression (a restarted driver/broadcaster) and reset are detected by
+the callers through the publisher identity and the monotonic header stamp, not
+through a per-joint sequence number.
 """
 
 from dataclasses import dataclass
@@ -19,9 +26,7 @@ class FeedbackSnapshot:
 
 
 class HardwareFeedback:
-    """Require finite complete samples; repeated sequences never renew freshness."""
-
-    FIELDS = ('position', 'velocity', 'effort', 'feedback_age_s', 'feedback_sequence')
+    """Require finite complete JointState samples with a fresh host stamp."""
 
     def __init__(self, joint_names, timeout_s):
         self.names = tuple(joint_names)
@@ -29,63 +34,42 @@ class HardwareFeedback:
                 or not math.isfinite(timeout_s) or timeout_s <= 0):
             raise ValueError('invalid hardware feedback inventory or timeout')
         self.timeout_s = timeout_s
-        self._samples = {}
 
     def accept(self, message, *, now, source_age_s=0.0):
         if (not math.isfinite(now) or not math.isfinite(source_age_s)
                 or source_age_s < 0):
             raise ValueError('invalid hardware feedback receipt time')
-        names, interfaces = message.joint_names, message.interface_values
-        if (len(names) != len(interfaces) or len(set(names)) != len(names)
+        names = list(message.name)
+        positions = list(message.position)
+        velocities = list(message.velocity) if getattr(message, 'velocity', None) else []
+        efforts = list(message.effort) if getattr(message, 'effort', None) else []
+        if (len(names) != len(positions) or len(set(names)) != len(names)
                 or not set(self.names).issubset(names)):
             raise ValueError('incomplete or duplicate hardware feedback')
-        by_name = dict(zip(names, interfaces))
-        pending, samples = {}, []
+        if (velocities and len(velocities) != len(names)
+                or efforts and len(efforts) != len(names)):
+            raise ValueError('malformed hardware feedback')
+        if not velocities:
+            velocities = [0.0] * len(names)
+        if not efforts:
+            efforts = [0.0] * len(names)
+        by_name = dict(zip(names, zip(positions, velocities, efforts)))
+        acquired = now - source_age_s
+        if now - acquired > self.timeout_s:
+            raise ValueError('hardware CAN feedback timeout')
+        samples = []
         for name in self.names:
-            item = by_name[name]
-            if (len(item.interface_names) != len(item.values)
-                    or len(set(item.interface_names)) != len(item.interface_names)):
-                raise ValueError(f'{name}: malformed hardware interfaces')
-            fields = dict(zip(item.interface_names, item.values))
+            position, velocity, effort = by_name[name]
             try:
-                position, velocity, effort, age, sequence = (
-                    float(fields[key]) for key in self.FIELDS)
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f'{name}: missing hardware feedback metadata') from exc
-            if not all(math.isfinite(value) for value in
-                       (position, velocity, effort, age, sequence)):
+                position = float(position)
+                velocity = float(velocity)
+                effort = float(effort)
+            except (TypeError, ValueError):
+                raise ValueError(f'{name}: missing hardware feedback metadata') from None
+            if not all(math.isfinite(value) for value in (position, velocity, effort)):
                 raise ValueError(f'{name}: nonfinite hardware feedback')
-            if age < 0 or sequence < 1 or sequence > 2**53 or not sequence.is_integer():
-                raise ValueError(f'{name}: invalid hardware sample age or sequence')
-            reported_acquired = now - source_age_s - age
-            acquired = reported_acquired
-            values = (position, velocity, effort)
-            previous = self._samples.get(name)
-            if previous is not None:
-                old_sequence, old_acquired, old_values = previous
-                if sequence < old_sequence:
-                    # Preserve the accepted history across rejected callbacks.
-                    # A restarted driver needs a new VR session and validator.
-                    raise ValueError(
-                        f'{name}: hardware feedback sequence regressed; restart VR session')
-                if sequence == old_sequence:
-                    if values != old_values:
-                        raise ValueError(
-                            f'{name}: cached hardware sample changed without sequence')
-                    # Clock conversion jitter cannot change a sample's fixed
-                    # receipt identity. Still check the newly reported age.
-                    acquired = old_acquired
-                else:
-                    # A new receipt must not move the projected snapshot
-                    # clock backward when host clock conversion jitters.
-                    acquired = max(old_acquired, reported_acquired)
-            if (now - reported_acquired > self.timeout_s
-                    or now - acquired > self.timeout_s):
-                raise ValueError(f'{name}: hardware CAN feedback timeout')
-            pending[name] = (sequence, acquired, values)
-            samples.append(values)
-        self._samples.update(pending)
+            samples.append((position, velocity, effort))
         return FeedbackSnapshot(
             self.names, tuple(value[0] for value in samples),
             tuple(value[1] for value in samples), tuple(value[2] for value in samples),
-            min(value[1] for value in pending.values()))
+            acquired)

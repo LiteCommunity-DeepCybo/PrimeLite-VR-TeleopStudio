@@ -15,8 +15,7 @@ rclpy = pytest.importorskip('rclpy')
 Context = pytest.importorskip('rclpy.context').Context
 SingleThreadedExecutor = pytest.importorskip('rclpy.executors').SingleThreadedExecutor
 qos = pytest.importorskip('rclpy.qos')
-DynamicJointState = pytest.importorskip('control_msgs.msg').DynamicJointState
-InterfaceValue = pytest.importorskip('control_msgs.msg').InterfaceValue
+JointState = pytest.importorskip('sensor_msgs.msg').JointState
 String = pytest.importorskip('std_msgs.msg').String
 xacro = pytest.importorskip('xacro')
 
@@ -41,7 +40,7 @@ class Harness:
                 depth=1, durability=qos.DurabilityPolicy.TRANSIENT_LOCAL,
                 reliability=qos.ReliabilityPolicy.RELIABLE))
         self.state_pub = self.node.create_publisher(
-            DynamicJointState, '/lite/dynamic_joint_states', qos.qos_profile_sensor_data)
+            JointState, '/joint_states', qos.qos_profile_sensor_data)
 
     def spin_until(self, condition, timeout=3.):
         deadline = time.monotonic() + timeout
@@ -55,17 +54,15 @@ class Harness:
         self.description_pub.publish(String(data=xml))
         self.spin_until(lambda: self.adapter.collector is not None or self.adapter.fatal)
 
-    def state(self, sequence, *, positions=None, age=0.):
+    def state(self, sequence=None, *, positions=None, stamp=None):
         names = tuple(self.adapter.collector.specs)
         values = positions if positions is not None else dict.fromkeys(names, 2.)
-        message = DynamicJointState()
-        message.header.stamp = self.node.get_clock().now().to_msg()
-        message.joint_names = list(reversed(names))
-        for name in message.joint_names:
-            message.interface_values.append(InterfaceValue(
-                interface_names=['position', 'velocity', 'effort',
-                                 'feedback_age_s', 'feedback_sequence'],
-                values=[float(values[name]), 0., 0., float(age), float(sequence)]))
+        message = JointState()
+        message.header.stamp = stamp if stamp is not None else self.node.get_clock().now().to_msg()
+        message.name = list(reversed(names))
+        message.position = [float(values[name]) for name in message.name]
+        message.velocity = [0.] * len(message.name)
+        message.effort = [0.] * len(message.name)
         return message
 
     def deliver(self, message):
@@ -101,17 +98,15 @@ def harness_factory(monkeypatch, tmp_path):
         context.shutdown()
 
 
-def test_actual_ros_ii_pose_counts_new_can_frames_and_maps_canonical_offsets(harness_factory):
+def test_actual_ros_ii_pose_counts_new_frames_and_maps_canonical_offsets(harness_factory):
     harness = harness_factory()
     harness.load(description())
     collector = harness.adapter.collector
     harness.deliver(harness.state(1))
     started = time.monotonic()
     collector.begin(started)
-    sequence = 1
     while time.monotonic() - started < 1.02:
-        sequence += 1
-        harness.deliver(harness.state(sequence))
+        harness.deliver(harness.state())
         time.sleep(.02)
     collector.freeze(time.monotonic())
     entries = collector.arm_entries()
@@ -126,23 +121,23 @@ def test_actual_ros_ii_pose_counts_new_can_frames_and_maps_canonical_offsets(har
                    for topic, types in publishers)
 
 
-def test_ros_cached_heartbeat_cannot_sample_and_regression_requires_restart(harness_factory):
+def test_ros_duplicate_and_stale_stamps_cannot_sample(harness_factory):
     harness = harness_factory('arms_grippers')
     harness.load(description('arms_grippers'))
     collector = harness.adapter.collector
-    harness.deliver(harness.state(10))
+    stamp = harness.node.get_clock().now().to_msg()
+    harness.deliver(harness.state(stamp=stamp))
     collector.begin(time.monotonic())
-    harness.deliver(harness.state(10))
+    harness.deliver(harness.state(stamp=stamp))
     assert collector.count == 0
-    harness.deliver(harness.state(11))
+    fresh = harness.node.get_clock().now().to_msg()
+    harness.deliver(harness.state(stamp=fresh))
     assert collector.count == 1
-    harness.deliver(harness.state(1))
-    assert collector.restart_required
-    collector.begin(time.monotonic())
-    harness.deliver(harness.state(12))
-    assert collector.count == 0
-    with pytest.raises(ValueError, match='restart'):
-        collector.gripper_entries()
+    # A backdated (stale) stamp must not count even after a valid frame.
+    stale = harness.node.get_clock().now().to_msg()
+    stale.sec -= 1
+    harness.deliver(harness.state(stamp=stale))
+    assert collector.count == 1
 
 
 @pytest.mark.parametrize('calibration_file', ['old_robot.yaml', '/tmp/existing.yaml'])
@@ -154,15 +149,17 @@ def test_ros_description_with_offsets_is_rejected_before_sampling(
     assert harness.adapter.collector is None
 
 
-def test_ros_feedback_age_and_nonfinite_values_do_not_count(harness_factory):
+def test_ros_stale_and_nonfinite_values_do_not_count(harness_factory):
     harness = harness_factory()
     harness.load(description())
     collector = harness.adapter.collector
     collector.begin(time.monotonic())
-    harness.deliver(harness.state(1, age=.16))
+    stale = harness.node.get_clock().now().to_msg()
+    stale.sec -= 1
+    harness.deliver(harness.state(stamp=stale))
     assert collector.count == 0
-    message = harness.state(2)
-    message.interface_values[-1].values[0] = math.nan
+    message = harness.state()
+    message.position[-1] = math.nan
     harness.deliver(message)
     assert collector.count == 0
 
@@ -176,9 +173,9 @@ def test_private_description_ignores_global_viewer_and_keeps_capturing(harness_f
     harness.load(description())
     collector = harness.adapter.collector
     collector.begin(time.monotonic())
-    for sequence in range(1, 4):
-        foreign.publish(String(data=f'<robot name="unrelated_{sequence}"/>'))
-        harness.deliver(harness.state(sequence))
+    for _ in range(3):
+        foreign.publish(String(data=f'<robot name="unrelated_{_}"/>'))
+        harness.deliver(harness.state())
     assert collector.count == 3
     assert not harness.adapter.fatal
 
@@ -220,7 +217,7 @@ def test_duplicate_sources_are_rejected_even_if_payloads_match(harness_factory, 
         publisher.publish(String(data=description()))
     else:
         publisher = harness.node.create_publisher(
-            DynamicJointState, '/lite/dynamic_joint_states', qos.qos_profile_sensor_data)
+            JointState, '/joint_states', qos.qos_profile_sensor_data)
         publisher.publish(harness.state(2))
     harness.spin_until(lambda: bool(harness.adapter.fatal))
     assert '数据源冲突' in harness.adapter.fatal or '数据源改变' in harness.adapter.fatal

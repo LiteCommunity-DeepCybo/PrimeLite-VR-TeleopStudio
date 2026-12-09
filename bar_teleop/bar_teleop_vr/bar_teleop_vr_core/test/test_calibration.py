@@ -15,7 +15,6 @@ import pytest
 import yaml
 
 
-FIELDS = ('position', 'velocity', 'effort', 'feedback_age_s', 'feedback_sequence')
 REFERENCES = {name: 0.0 for name in ARM_JOINTS}
 REFERENCES.update(left_shoulder_roll=-math.radians(80), right_shoulder_roll=math.radians(80))
 
@@ -59,24 +58,27 @@ def parse(root, mode='arms_grippers'):
     return parse_description(ET.tostring(root, encoding='unicode'), mode)
 
 
-def dynamic(specs, *, now, sequence, positions=None, source_sequence=None, stamp_ns=None):
+def dynamic(specs, *, now, positions=None, stamp_ns=None, sequence=None, source_sequence=None):
+    """Build a ``/joint_states``-shaped message.
+
+    ``sequence``/``source_sequence`` are accepted for call-site compatibility but
+    ignored: the new driver publishes no per-joint sequence, so only the header
+    stamp distinguishes frames.
+    """
     if stamp_ns is None:
         stamp_ns = round(now * 1_000_000_000)
-    items = []
-    for name in specs:
-        value = positions[name] if positions is not None else 0.0
-        seq = source_sequence.get(name, sequence) if source_sequence else sequence
-        items.append(SimpleNamespace(
-            interface_names=list(FIELDS), values=[value, 0., 0., 0., seq]))
+    names = list(specs)
+    values = [positions[name] if positions is not None else 0.0 for name in names]
     return SimpleNamespace(
         header=SimpleNamespace(stamp=SimpleNamespace(
             sec=stamp_ns // 1_000_000_000, nanosec=stamp_ns % 1_000_000_000)),
-        joint_names=list(specs), interface_values=items)
+        name=names, position=list(values),
+        velocity=[0.0] * len(names), effort=[0.0] * len(names))
 
 
 def set_value(sample, name, field, value):
-    item = sample.interface_values[sample.joint_names.index(name)]
-    item.values[item.interface_names.index(field)] = value
+    assert field == 'position', 'only position survives the JointState transition'
+    sample.position[sample.name.index(name)] = value
 
 
 def reference_positions(specs, offset=0.3):
@@ -245,30 +247,26 @@ def test_reference_capture_rejects_one_degree_motion():
 def test_begin_discards_prereference_extrema_and_cached_baseline():
     specs = specs_for()
     collector = CalibrationCollector(specs, 'ii_pose')
-    before = dynamic(specs, now=9., sequence=1, positions={name: 100. for name in specs})
-    assert collector.ingest(before, now=9.)
-    collector.begin(9.01)
-    assert not collector.ingest(dynamic(
-        specs, now=9.02, sequence=1, positions={name: 100. for name in specs}), now=9.02)
+    before = dynamic(specs, now=9., positions={name: 100. for name in specs})
+    assert collector.ingest(before, now=9.)  # Inactive: validated but not sampled.
     assert collector.count == 0
-    for index in range(2, 22):
-        now = 9.01 + (index - 1) * .05
+    collector.begin(9.01)
+    for index in range(1, 21):
+        now = 9.01 + index * .05
         assert collector.ingest(dynamic(
-            specs, now=now, sequence=index, positions=reference_positions(specs)), now=now)
+            specs, now=now, positions=reference_positions(specs)), now=now)
     collector.freeze(now=10.01)
     assert collector.arm_entries()[ARM_JOINTS[0]]['homing_offset'] == pytest.approx(0.3)
 
 
-def test_only_complete_all_joint_sequence_advances_count_as_capture_frames():
+def test_distinct_stamps_advance_count_and_duplicates_do_not():
     specs = specs_for()
     collector = CalibrationCollector(specs, 'range')
     collector.begin(10.)
-    assert collector.ingest(dynamic(specs, now=10., sequence=1), now=10.)
-    assert not collector.ingest(dynamic(specs, now=10.05, sequence=1), now=10.05)
-    assert not collector.ingest(dynamic(
-        specs, now=10.1, sequence=2, source_sequence={JOINTS[-1]: 1}), now=10.1)
+    assert collector.ingest(dynamic(specs, now=10.), now=10.)
+    assert not collector.ingest(dynamic(specs, now=10.), now=10.)
     assert collector.count == 1
-    assert collector.ingest(dynamic(specs, now=10.125, sequence=2), now=10.125)
+    assert collector.ingest(dynamic(specs, now=10.125), now=10.125)
     assert collector.count == 2
 
 
@@ -279,19 +277,20 @@ def test_invalid_frame_does_not_commit_any_capture_extrema(fault):
     specs = specs_for()
     collector = CalibrationCollector(specs, 'range')
     collector.begin(10.)
-    assert collector.ingest(dynamic(specs, now=10., sequence=1), now=10.)
-    rejected = dynamic(specs, now=10.05, sequence=2, positions={name: 123. for name in specs})
+    assert collector.ingest(dynamic(specs, now=10.), now=10.)
+    rejected = dynamic(specs, now=10.05, positions={name: 123. for name in specs})
+    source_age_s = 0.
     if fault == 'missing':
-        rejected.interface_values[-1].interface_names.pop()
-        rejected.interface_values[-1].values.pop()
+        rejected.name.pop()
+        rejected.position.pop()
     elif fault == 'nonfinite':
         set_value(rejected, JOINTS[-1], 'position', float('nan'))
     elif fault == 'stale':
-        set_value(rejected, JOINTS[-1], 'feedback_age_s', .2)
+        source_age_s = .2
     else:
         rejected.header.stamp = SimpleNamespace(
             sec=10 if fault == 'duplicate-stamp' else 0, nanosec=0)
-    assert not collector.ingest(rejected, now=10.05)
+    assert not collector.ingest(rejected, now=10.05, source_age_s=source_age_s)
     assert collector.count == 1
     assert all(pair == [0., 0.] for pair in collector.extrema.values())
 
@@ -300,13 +299,13 @@ def test_reference_feedback_failure_stays_invalid_after_new_samples_arrive():
     specs = specs_for()
     collector = CalibrationCollector(specs, 'ii_pose')
     collector.begin(10.)
-    invalid = dynamic(specs, now=10.01, sequence=1)
-    set_value(invalid, JOINTS[-1], 'feedback_age_s', .2)
+    invalid = dynamic(specs, now=10.01)
+    set_value(invalid, JOINTS[-1], 'position', float('nan'))
     assert not collector.ingest(invalid, now=10.01)
     for index in range(1, 21):
         now = 10. + index * .05
         assert collector.ingest(dynamic(
-            specs, now=now, sequence=index, positions=reference_positions(specs)), now=now)
+            specs, now=now, positions=reference_positions(specs)), now=now)
     collector.freeze(now=11.)
     with pytest.raises(ValueError):
         collector.arm_entries()
@@ -319,22 +318,10 @@ def test_reference_capture_rejects_feedback_gap_even_with_enough_frames_and_dura
     for index in range(1, 21):
         now = 10. + index * .05 + (.2 if index > 10 else 0.)
         assert collector.ingest(dynamic(
-            specs, now=now, sequence=index, positions=reference_positions(specs)), now=now)
+            specs, now=now, positions=reference_positions(specs)), now=now)
     collector.freeze(now=11.2)
     with pytest.raises(ValueError, match='gap'):
         collector.arm_entries()
-
-
-def test_sequence_regression_is_sticky_even_after_begin_retry():
-    specs = specs_for()
-    collector = CalibrationCollector(specs, 'range')
-    collector.begin(10.)
-    assert collector.ingest(dynamic(specs, now=10., sequence=5), now=10.)
-    assert not collector.ingest(dynamic(specs, now=10.01, sequence=1), now=10.01)
-    collector.begin(10.02)
-    assert not collector.ingest(dynamic(specs, now=10.03, sequence=6), now=10.03)
-    with pytest.raises(ValueError):
-        collector.arm_entries([ARM_JOINTS[0]])
 
 
 def test_range_offsets_use_full_raw_signed_sweep_with_asymmetric_joint_limits():
@@ -726,7 +713,14 @@ def test_unsuccessful_save_never_changes_original_file(tmp_path, monkeypatch, fa
     assert not list(tmp_path.glob('.calibration.yaml*'))
 
 
-def test_mc_calibration_uses_signed_raw_radians_and_preserves_ordinary_feedback():
+def mc_gripper_opening(spec, signed_raw):
+    """Inverse of the driver's probe mapping: signed raw -> metre opening."""
+    opening = (signed_raw - calibration.GRIPPER_PROBE_CLOSED) / (
+        calibration.GRIPPER_PROBE_OPEN - calibration.GRIPPER_PROBE_CLOSED)
+    return spec.lower + opening * (spec.upper - spec.lower)
+
+
+def test_mc_calibration_recovers_signed_raw_from_metre_opening():
     from dataclasses import replace
     from bar_teleop_vr.calibration import validate_mc_entry
 
@@ -735,13 +729,9 @@ def test_mc_calibration_uses_signed_raw_radians_and_preserves_ordinary_feedback(
     collector = CalibrationCollector({name: spec}, 'range')
     collector.begin(1.)
     for sequence, raw in enumerate((.2, .201), 1):
-        message = dynamic({name: spec}, now=1.01 + sequence * .01, sequence=sequence)
-        item = message.interface_values[0]
-        item.values[0] = .047
-        item.interface_names.append('signed_raw_position')
-        item.values.append(raw)
+        q = mc_gripper_opening(spec, raw)
+        message = dynamic({name: spec}, now=1.01 + sequence * .01, positions={name: q})
         assert collector.ingest(message, now=1.01 + sequence * .01)
-        assert item.values[0] == .047
     entry = collector.gripper_entries()[name]
     assert entry['closed_position'] == pytest.approx(.2)
     assert entry['open_position'] == pytest.approx(.2 + math.radians(330))
@@ -889,10 +879,7 @@ def test_incident_legacy_gripper_is_rejected_and_the_closed_end_replaces_it():
     collector.begin(1.)
     for sequence, raw in enumerate((.35, .351), 1):
         message = dynamic({'left_gripper': spec}, now=1. + sequence * .05,
-                          sequence=sequence)
-        item = message.interface_values[0]
-        item.interface_names.append('signed_raw_position')
-        item.values.append(raw)
+                          positions={'left_gripper': mc_gripper_opening(spec, raw)})
         assert collector.ingest(message, now=1. + sequence * .05)
     collector.freeze(now=1.2)
     entry = collector.gripper_entries()['left_gripper']

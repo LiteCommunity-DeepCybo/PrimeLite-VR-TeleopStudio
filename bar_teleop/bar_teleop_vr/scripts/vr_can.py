@@ -9,6 +9,8 @@ import re
 import stat
 import time
 
+import tempfile
+
 import yaml
 
 from vr_session import SetupError
@@ -196,22 +198,66 @@ def require_free_can(interfaces, proc=Path('/proc/net/can')):
                 raise SetupError(f'{row[0]} 已有 SocketCAN 监听进程，请先结束现有总线会话。')
 
 
-def mc_launch_args(options, config, description_topic, *, calibration=False):
+def _calibration_probe_file(robot_mode):
+    """Build the bringup's calibration file for an identity/probe calibration.
+
+    The new lite_bringup removed the ``raw_calibration`` shortcut, so identity
+    calibration is expressed by pointing ``calibration_file`` at a file whose
+    arm joints have no entry (identity) and whose grippers carry the ±100 rad
+    probe endpoints that keep the driver from clamping the opening — mirroring
+    ``lite_calibration/launch/calibrate.launch.py``.
+    """
+    directory = Path(tempfile.gettempdir()) / 'lite_calibration_probe'
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / ('gripper_probe.yaml' if robot_mode == 'arms_grippers'
+                        else 'identity.yaml')
+    if robot_mode == 'arms_grippers':
+        probe = {
+            'left_gripper': {'id': 18, 'direction': -1,
+                             'interface_type': 'gripper_opening',
+                             'closed_position': -100.0, 'open_position': 100.0},
+            'right_gripper': {'id': 28, 'direction': -1,
+                              'interface_type': 'gripper_opening',
+                              'closed_position': -100.0, 'open_position': 100.0},
+        }
+        path.write_text(yaml.safe_dump(probe, sort_keys=False, allow_unicode=True))
+    else:
+        path.write_text('{}\n')
+    return str(path)
+
+
+def mc_launch_args(options, config, *, calibration=False):
+    """Arguments for the current lite_bringup (post-v2.2 private-protocol bringup).
+
+    The new launch publishes the standard /robot_description and /joint_states
+    and dropped the bespoke ``robot_description_topic`` / ``joint_state_topic`` /
+    ``dynamic_joint_state_topic`` remappings plus ``raw_calibration``.  The
+    bridge only accepts commands from sources listed in ``source_names``, so the
+    real hardware path authorises ``teleop`` explicitly.
+    """
     buses = config['buses']
-    return [
+    args = [
         'ros2', 'launch', 'lite_bringup', 'lite_bringup.launch.py',
         f'mode:={options.robot_mode}', 'controller:=modes', 'control_mode:=mit',
         'use_fake_hardware:=false', 'start_controllers:=true',
         'start_rviz:=false', 'complete_joint_states:=false',
         f'can_interface_left:={buses["can_interface_left"]}',
         f'can_interface_right:={buses["can_interface_right"]}',
-        f'robot_description_topic:={description_topic}',
-        'joint_state_topic:=/lite/joint_states', 'joint_states_in:=/lite/joint_states',
-        'dynamic_joint_state_topic:=/lite/dynamic_joint_states',
-        'enable_on_activate:=false' if calibration else 'enable_on_activate:=true',
-        'raw_calibration:=true' if calibration else 'calibration_file:=' + str(options.calibration_file),
-        'start_mode_mux:=false' if calibration else 'start_mode_mux:=true',
-    ] + ([] if calibration else ['source_names:=teleop', 'source_timeouts_ms:=100'])
+    ]
+    if calibration:
+        # 恒等/探针标定 + 电机不使能（可手扳扫行程）；关闭桥的模式编排。
+        args += [
+            'enable_on_activate:=false', 'start_mode_mux:=false',
+            'calibration_file:=' + _calibration_probe_file(options.robot_mode),
+        ]
+    else:
+        args += [
+            'enable_on_activate:=true',
+            'calibration_file:=' + str(options.calibration_file),
+            'start_mode_mux:=true',
+            'source_names:=teleop', 'source_timeouts_ms:=100',
+        ]
+    return args
 
 
 def _link_problem(name):

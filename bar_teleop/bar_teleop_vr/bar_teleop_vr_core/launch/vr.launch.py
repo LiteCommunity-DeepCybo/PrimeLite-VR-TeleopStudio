@@ -261,7 +261,7 @@ def generate_launch_description():
         DeclareLaunchArgument('joint_states_topic', default_value='',
                               description='Override feedback topic from config_file.'),
         DeclareLaunchArgument('dynamic_joint_states_topic', default_value='',
-                              description='Feedback with per-joint CAN receive age and sequence.'),
+                              description='Reserved compatibility parameter; unused by the current bringup.'),
         DeclareLaunchArgument('command_topic', default_value='',
                               description='Override Lite bridge MotionCommand topic from config_file.'),
         DeclareLaunchArgument('preview_topic', default_value='',

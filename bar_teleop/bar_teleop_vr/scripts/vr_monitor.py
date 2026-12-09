@@ -13,7 +13,6 @@ from bar_teleop_ik.model import ARM_JOINTS, JOINTS
 from bar_teleop_ik.startup_recovery import (
     START_MEASUREMENT_TOLERANCE, start_recovery_targets)
 from bar_teleop_vr.feedback import HardwareFeedback
-from control_msgs.msg import DynamicJointState
 from controller_manager_msgs.srv import ListControllers, ListHardwareComponents
 from rcl_interfaces.srv import GetParameters
 import rclpy
@@ -36,8 +35,8 @@ def format_status(left, right, core, vr_fresh, preview_fresh, status_fresh):
     if (status_fresh and core ==
             'hardware feedback ready; disabled; waiting for explicit VR enable'):
         detail = '真机反馈已就绪；VR 未使能，等待接入'
-    elif status_fresh and core == 'waiting for fresh hardware DynamicJointState with CAN metadata':
-        detail = '等待包含 CAN 新鲜性信息的真机反馈'
+    elif status_fresh and core == 'waiting for fresh hardware JointState feedback':
+        detail = '等待包含新鲜关节角度的真机反馈'
     elif status_fresh and core == 'disabled by operator':
         detail = 'VR 未使能'
     elif status_fresh and core == 'enabled; hold X/A to follow':
@@ -126,11 +125,8 @@ class RosMonitor:
             self.node.create_subscription(JointState, '/vr/preview_joint_states', self._preview,
                                           qos_profile_sensor_data)
             self.node.create_subscription(String, '/vr/status', self._status, 1)
-            self.node.create_subscription(JointState, '/lite/joint_states', self._actual,
+            self.node.create_subscription(JointState, '/joint_states', self._actual,
                                           qos_profile_sensor_data)
-            self.node.create_subscription(
-                DynamicJointState, '/lite/dynamic_joint_states', self._hardware_actual,
-                qos_profile_sensor_data)
             self._bind_description_subscription()
             self._subscribe_controller()
         except Exception as exc:
@@ -165,7 +161,7 @@ class RosMonitor:
         self.actual_positions, self.command_positions = {}, {}
         self.actual_velocities = {}
         self.actual_acquired = -math.inf
-        self.actual_fault = '等待包含 CAN 元数据的实际关节反馈'
+        self.actual_fault = '等待包含关节角度的实际关节反馈'
         self.hardware_feedback = HardwareFeedback(self.joints, .15)
         self.robot_xml, self.joint_limits = None, {}
         self.robot_description_topic = robot_description_topic
@@ -279,7 +275,9 @@ class RosMonitor:
 
     def _actual(self, msg):
         if self.mode == 'hardware':
-            # A refreshed JointState header cannot prove fresh motor feedback.
+            # Hardware feedback is the broadcaster's JointState now, validated
+            # through the same snapshot gate used for the measured pose.
+            self._hardware_actual(msg)
             return
         self._receive('actual', msg.header.stamp, 0.15)
         if not self._positions_valid(msg.name, msg.position):
@@ -331,8 +329,8 @@ class RosMonitor:
         try:
             if self.samples.get('actual') is None:
                 raise ValueError('实际关节反馈时间戳重复、过期或无效')
-            if (len(msg.joint_names) != len(self.joints)
-                    or set(msg.joint_names) != set(self.joints)):
+            if (len(msg.name) != len(self.joints)
+                    or set(msg.name) != set(self.joints)):
                 raise ValueError('实际关节反馈与所选机器人关节不匹配')
             snapshot = self.hardware_feedback.accept(
                 msg, now=time.monotonic(), source_age_s=self.samples['actual'][1])
@@ -355,8 +353,8 @@ class RosMonitor:
         except ValueError as exc:
             self._lock_description(str(exc))
             raise RuntimeError('运动已锁止：' + self.description_fault) from exc
-        if len(self.node.get_publishers_info_by_topic('/lite/dynamic_joint_states')) != 1:
-            raise RuntimeError('需要唯一的实际机器人数据源：/lite/dynamic_joint_states')
+        if len(self.node.get_publishers_info_by_topic('/joint_states')) != 1:
+            raise RuntimeError('需要唯一的实际机器人数据源：/joint_states')
         for name, (lower, upper) in self.joint_limits.items():
             position = self.actual_positions.get(name, math.nan)
             if not math.isfinite(position):

@@ -9,8 +9,8 @@
     left_tip: left_gripper_tip_middle_link
     right_tip: right_gripper_tip_middle_link
     input_topic: vr/input
-    joint_states_topic: lite/joint_states
-    dynamic_joint_states_topic: lite/dynamic_joint_states
+    joint_states_topic: joint_states
+    dynamic_joint_states_topic: dynamic_joint_states
     command_topic: lite_bridge/motion_command
     preview_topic: vr/preview_joint_states
     publish_rate_hz: 50.0

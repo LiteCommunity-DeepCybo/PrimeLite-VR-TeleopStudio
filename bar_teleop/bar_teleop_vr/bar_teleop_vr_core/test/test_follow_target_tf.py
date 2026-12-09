@@ -20,13 +20,13 @@ if not hasattr(messages, 'VRState'):
 from bar_teleop_vr import vr_teleop  # noqa: E402, I100
 from bar_teleop_vr.follow_target_tf import follow_target_transforms  # noqa: E402
 from bar_teleop_vr.safety import JOINTS  # noqa: E402
-from control_msgs.msg import DynamicJointState, InterfaceValue  # noqa: E402
 from rclpy.context import Context  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from rclpy.qos import qos_profile_sensor_data  # noqa: E402
 from rclpy.time import Time  # noqa: E402
+from sensor_msgs.msg import JointState  # noqa: E402
 from std_srvs.srv import SetBool, Trigger  # noqa: E402
 from tf2_msgs.msg import TFMessage  # noqa: E402
 from tf2_ros import Buffer, TransformListener  # noqa: E402
@@ -133,14 +133,13 @@ def follow_node(tmp_path, monkeypatch):
         q = np.array([initial.get(name, .02 if name.endswith('_gripper') else 0.)
                       for name in JOINTS])
         if mode in ('hardware', 'policy'):
-            feedback = DynamicJointState()
+            feedback = JointState()
             feedback.header.stamp = node.get_clock().now().to_msg()
-            feedback.joint_names = list(JOINTS)
-            feedback.interface_values = [InterfaceValue(
-                interface_names=['position', 'velocity', 'effort',
-                                 'feedback_age_s', 'feedback_sequence'],
-                values=[float(value), 0., 0., 0., 1.]) for value in q]
-            assert node.on_dynamic_joint_state(feedback)
+            feedback.name = list(JOINTS)
+            feedback.position = [float(value) for value in q]
+            feedback.velocity = [0.] * len(q)
+            feedback.effort = [0.] * len(q)
+            assert node.on_joint_state(feedback)
         else:
             assert node.engine.update_state(JOINTS, q, clock.now)
         batches = []

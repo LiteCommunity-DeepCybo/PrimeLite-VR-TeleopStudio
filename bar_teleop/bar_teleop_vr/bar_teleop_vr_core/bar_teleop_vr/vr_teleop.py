@@ -12,7 +12,6 @@ from bar_teleop_vr.feedback import HardwareFeedback
 from bar_teleop_vr.follow_target_tf import follow_target_transforms
 from bar_teleop_vr.recovery import RECOVERABLE_STOPS, SimulationRecovery, StopKind
 from bar_teleop_vr.safety import ARM_SUFFIXES, Hand, JOINTS, Settings, SIDES, TeleopEngine
-from control_msgs.msg import DynamicJointState
 import numpy as np
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
@@ -147,8 +146,10 @@ class VRTeleop(Node):
         self.status_log_limiter = StatusLogLimiter()
         self.diagnostics = IKDiagnostics(time.monotonic())
         preview_topic = param('preview_topic', 'vr/preview_joint_states')
-        joint_states_topic = param('joint_states_topic', 'lite/joint_states')
-        dynamic_topic = param('dynamic_joint_states_topic', 'lite/dynamic_joint_states')
+        joint_states_topic = param('joint_states_topic', 'joint_states')
+        # Kept as a compatibility parameter: the new Lite driver no longer
+        # publishes /dynamic_joint_states, so this value is unused.
+        dynamic_topic = param('dynamic_joint_states_topic', 'dynamic_joint_states')
         command_topic = param('command_topic', 'lite_bridge/motion_command')
         if self.hardware:
             # Namespace expansion alone misses aliases introduced by ROS remaps.
@@ -160,9 +161,6 @@ class VRTeleop(Node):
                 raise ValueError(
                     'Hardware feedback and preview must resolve to different topics; '
                     f'both resolve to {feedback_name!r}')
-            if self.resolve_topic_name(dynamic_topic) in (feedback_name, preview_name):
-                self.destroy_node()
-                raise ValueError('Hardware dynamic feedback must resolve to its own topic')
         self.status_pub = self.create_publisher(String, 'vr/status', 1)
         self.preview_pub = self.create_publisher(
             JointState, preview_topic, 1)
@@ -180,9 +178,9 @@ class VRTeleop(Node):
             self.create_service(Trigger, '~/start_ramp', self.on_start_ramp)
         if self.hardware:
             self.create_subscription(
-                DynamicJointState, dynamic_topic,
-                self.on_dynamic_joint_state, qos_profile_sensor_data)
-            self.engine.status = 'waiting for fresh hardware DynamicJointState with CAN metadata'
+                JointState, joint_states_topic,
+                self.on_joint_state, qos_profile_sensor_data)
+            self.engine.status = 'waiting for fresh hardware JointState feedback'
         else:
             defaults = {
                 'left_shoulder_pitch': 0.3, 'left_shoulder_roll': -math.radians(80.0),
@@ -282,10 +280,12 @@ class VRTeleop(Node):
         return source, verdict == '', age
 
     def on_joint_state(self, msg):
-        # Kept as an explicit compatibility boundary for direct callers: a JSB
-        # heartbeat cannot authenticate the age of a cached motor sample.
+        # Hardware feedback now arrives as the broadcaster's JointState: the new
+        # Lite driver no longer publishes /dynamic_joint_states or per-joint
+        # sequence/age metadata, so position plus the header stamp is the source
+        # of truth. Non-hardware callers keep the legacy direct path.
         if self.hardware:
-            return False
+            return self._on_hardware_joint_state(msg)
         return self._on_legacy_joint_state(msg)
 
     def _on_legacy_joint_state(self, msg):
@@ -300,9 +300,7 @@ class VRTeleop(Node):
         self.engine.update_state(msg.name, msg.position, time.monotonic() - max(0.0, age),
                                  velocities=msg.velocity)
 
-    def on_dynamic_joint_state(self, msg):
-        if not self.hardware:
-            return False
+    def _on_hardware_joint_state(self, msg):
         stamp, verdict, age = self.stamp_verdict(
             msg.header.stamp, self.engine.cfg.state_timeout_s, self.last_state_stamp)
         if verdict:
@@ -597,14 +595,14 @@ class VRTeleop(Node):
         # Successful feedback callbacks update the measured state, while an
         # unarmed engine deliberately never enters the following state machine.
         # Refresh only the initial waiting text here; retaining the constructor
-        # text would incorrectly report missing CAN metadata after valid data
+        # text would incorrectly report missing feedback after valid data
         # arrived. Do not overwrite manual stops or latched fault diagnostics.
         if (self.hardware and not self.engine.enabled
                 and self.engine.stop_kind == StopKind.STARTUP):
             self.engine.status = (
                 'hardware feedback ready; disabled; waiting for explicit VR enable'
                 if self.engine.state is not None and not feedback_expired
-                else 'waiting for fresh hardware DynamicJointState with CAN metadata')
+                else 'waiting for fresh hardware JointState feedback')
         if self.engine.status != self.last_status or now - self.last_status_time >= 1.0:
             msg = String()
             msg.data = self.engine.status

@@ -12,8 +12,6 @@ if not hasattr(messages, 'VRState'):
     pytest.skip('build and source bar_msgs first', allow_module_level=True)
 JointState = pytest.importorskip('sensor_msgs.msg').JointState
 String = pytest.importorskip('std_msgs.msg').String
-DynamicJointState = pytest.importorskip('control_msgs.msg').DynamicJointState
-InterfaceValue = pytest.importorskip('control_msgs.msg').InterfaceValue
 spec = importlib.util.spec_from_file_location(
     'tested_vr_monitor', Path(__file__).with_name('vr_monitor.py'))
 module = importlib.util.module_from_spec(spec)
@@ -81,8 +79,8 @@ def test_ready_requires_received_data_not_only_processes(monitor):
 @pytest.mark.parametrize('core,translated', [
     ('hardware feedback ready; disabled; waiting for explicit VR enable',
      '真机反馈已就绪；VR 未使能，等待接入'),
-    ('waiting for fresh hardware DynamicJointState with CAN metadata',
-     '等待包含 CAN 新鲜性信息的真机反馈'),
+    ('waiting for fresh hardware JointState feedback',
+     '等待包含新鲜关节角度的真机反馈'),
     ('disabled by operator', 'VR 未使能'),
 ])
 def test_disabled_core_status_explains_actual_wait_reason(core, translated):
@@ -347,7 +345,7 @@ def hardware(monitor, hardware_description):
     state = SimpleNamespace(active='standby_controller', calls=[], commands=True,
                             moved=False, buttons=False, cancel_at='', cancelled=False,
                             switch=True, disable=True, pending=False, heartbeat=True,
-                            sequence=0, positions={}, velocities={}, can_age=0.)
+                            sequence=0, positions={}, velocities={})
     value.cancelled = lambda: state.cancelled
 
     def stamp(message):
@@ -366,13 +364,12 @@ def hardware(monitor, hardware_description):
 
     def feedback():
         state.sequence += 1
-        actual = stamp(DynamicJointState())
-        actual.joint_names = list(value.joints)
-        actual.interface_values = [InterfaceValue(
-            interface_names=list(module.HardwareFeedback.FIELDS),
-            values=[state.positions.get(name, 0.02 if name.endswith('_gripper') else 0.),
-                    state.velocities.get(name, 0.), 0., state.can_age, float(state.sequence)])
-            for name in value.joints]
+        actual = stamp(JointState())
+        actual.name = list(value.joints)
+        actual.position = [state.positions.get(
+            name, 0.02 if name.endswith('_gripper') else 0.) for name in value.joints]
+        actual.velocity = [state.velocities.get(name, 0.) for name in value.joints]
+        actual.effort = [0.] * len(value.joints)
         value._hardware_actual(actual)
         mode()
         return actual
@@ -477,39 +474,33 @@ def test_incident_outside_model_feedback_cannot_dispatch_load(hardware, joint):
     assert state.active == 'damping_controller'
 
 
-@pytest.mark.parametrize('fault', ['old_can', 'missing_metadata', 'replay', 'joint_state_only'])
+@pytest.mark.parametrize('fault', ['missing_joint', 'nonfinite', 'replay', 'stale'])
 def test_fresh_ros_header_cannot_hide_invalid_motor_feedback(hardware, fault):
     value, clock, _, state = hardware
     value._refresh_robot()
     assert value.motion_ready()
-    if fault == 'old_can':
-        state.can_age = .2
-        state.feedback()
-    elif fault == 'missing_metadata':
-        frame = state.feedback()
-        frame.header.stamp.nanosec += 1
-        frame.interface_values[0].interface_names.pop()
-        frame.interface_values[0].values.pop()
+    frame = state.feedback()
+    if fault == 'missing_joint':
+        frame.name.pop()
+        frame.position.pop()
+        frame.velocity.pop()
+        frame.effort.pop()
+        value._hardware_actual(frame)
+    elif fault == 'nonfinite':
+        frame.position[0] = float('nan')
+        value._hardware_actual(frame)
+    elif fault == 'replay':
         value._hardware_actual(frame)
     else:
-        frame = state.feedback()
-        clock['mono'] += .2
-        clock['ros'] += 200_000_000
-        if fault == 'joint_state_only':
-            frame = JointState(name=list(value.joints),
-                               position=[0.] * len(value.joints))
         frame.header.stamp.sec, frame.header.stamp.nanosec = divmod(
-            clock['ros'], 1_000_000_000)
-        if fault == 'replay':
-            value._hardware_actual(frame)
-        else:
-            value._actual(frame)
+            clock['ros'] - 200_000_000, 1_000_000_000)
+        value._hardware_actual(frame)
     with pytest.raises(RuntimeError, match='CAN 新鲜性'):
         value._verify_motion_feedback()
     assert not value.motion_ready()
 
 
-@pytest.mark.parametrize('fault', ['bounds', 'velocity', 'can_age', 'description'])
+@pytest.mark.parametrize('fault', ['bounds', 'velocity', 'nonfinite', 'description'])
 def test_load_rechecks_feedback_at_service_dispatch(hardware, fault):
     value, _, _, state = hardware
     call = value._call
@@ -521,8 +512,8 @@ def test_load_rechecks_feedback_at_service_dispatch(hardware, fault):
                 state.positions[joint] = value.joint_limits[joint][1] + .25
             elif fault == 'velocity':
                 state.velocities[value.joints[0]] = .2
-            elif fault == 'can_age':
-                state.can_age = .3
+            elif fault == 'nonfinite':
+                state.positions[value.joints[0]] = float('nan')
             else:
                 value._description(String(data='<robot name="changed"/>'))
             state.feedback()
@@ -545,7 +536,7 @@ def test_changed_robot_description_stays_locked_even_if_original_reappears(hardw
         value._verify_motion_feedback()
 
 
-@pytest.mark.parametrize('topic', ['/robot_description', '/lite/dynamic_joint_states'])
+@pytest.mark.parametrize('topic', ['/robot_description', '/joint_states'])
 def test_duplicate_actual_source_blocks_motion(hardware, topic):
     value, _, node, _ = hardware
     node.get_publishers_info_by_topic = lambda name: (

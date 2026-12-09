@@ -1,0 +1,39 @@
+{
+  "apk": "../device_installers/teleop-head-debug.apk",
+  "apk_sha256": "c5b431ba5186b6c7332d0bcb454d46b365a85ee0cd8935ff186cd3ce7680097e",
+  "application_id": "com.rail.oculus.teleop",
+  "activity": "com.rail.oculus.teleop.MainActivity",
+  "version_code": 2,
+  "version_name": "1.1-head-pose",
+  "native_abi": "arm64-v8a",
+  "signing_certificate_sha256": "3714f848cbd33d70ced4adad7c89611842a8b73c86ba1e8b7b160997d713b683",
+  "source_files_sha256": {
+    "app_source/Src/OculusTeleop.cpp": "15b8a06c736ed758d75297c7b5940b97a69a2e57bfce2f8233816009e33115c8",
+    "app_source/Projects/Android/AndroidManifest.xml": "dda45c2865f9f523f413a4ea6268107dfeb6e118431a626ee1060076b4c41ffd",
+    "build_apk.sh": "f8a5d2bdeb7cbd649d4b691784e263f2d823b68b6da45b70bf9a205f4031e7a5"
+  },
+  "toolchain": {
+    "oculus_mobile_sdk": "1.50.0",
+    "ndk": "r21e",
+    "android_build_tools": "29.0.2",
+    "android_api": 26,
+    "openjdk": "11.0.32.1"
+  },
+  "verification": [
+    "native compilation",
+    "APK signature v2/v3",
+    "ZIP alignment",
+    "package/version/ABI inspection",
+    "same certificate as original APK",
+    "original controller sender unchanged apart from new independent head record block",
+    "all 11 packaged assets byte-identical to original APK"
+  ],
+  "device_runtime_verified": false,
+  "build_output": "dist/teleop-head-debug.apk",
+  "head_tracking_required_status_bits": [
+    "ORIENTATION_TRACKED",
+    "POSITION_TRACKED",
+    "ORIENTATION_VALID",
+    "POSITION_VALID"
+  ]
+}

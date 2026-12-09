@@ -100,7 +100,7 @@ def test_atomic_pico_drives_both_arms_and_grippers_without_robot_feedback(simula
     target, source, sdk, outputs, last_input, pump = simulation
     assert target.command_pub is None
     assert source.count_publishers('remote_policy_controller/command') == 0
-    assert source.count_publishers('lite/joint_states') == 0
+    assert source.count_publishers('joint_states') == 0
     pump(0.25)
     assert target.engine.enabled  # Default simulation_auto_enable consumes a released frame.
     assert outputs and outputs[-1].name == list(JOINTS)
@@ -144,7 +144,7 @@ def test_atomic_pico_drives_both_arms_and_grippers_without_robot_feedback(simula
     assert np.isfinite(moved).all()
     # The simulation owns feedback: no real JointState source was created.
     assert target.engine.state == pytest.approx(target.engine.command)
-    assert source.count_publishers('lite/joint_states') == 0
+    assert source.count_publishers('joint_states') == 0
 
     sdk.follow = {'left': False, 'right': False}
     sdk.trigger = {'left': 0.0, 'right': 0.0}
