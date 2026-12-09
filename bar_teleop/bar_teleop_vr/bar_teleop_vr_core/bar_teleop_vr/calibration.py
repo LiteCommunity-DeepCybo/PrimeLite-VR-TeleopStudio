@@ -95,6 +95,28 @@ def _params(element):
     return result
 
 
+def _ensure_probe_calibration(path):
+    """Raw capture needs zero arm zeroing; the launch passes a probe file.
+
+    ``mc_launch_args`` writes ``identity.yaml``/``gripper_probe.yaml`` (0 arm
+    homing offsets, optional ±100 rad gripper endpoints) so the driver can pass
+    its endpoint window while still reporting unfolded raw positions. A real
+    calibration file would double-apply offsets during capture, so reject it.
+    """
+    try:
+        data = yaml.safe_load(Path(path).read_text('utf-8'))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ValueError(f'calibration_file 不是可读取的标定探针：{exc}') from exc
+    if not isinstance(data, dict):
+        raise ValueError('calibration_file 必须是 YAML 映射（标定探针）')
+    for name, entry in data.items():
+        if not isinstance(entry, dict) or name.endswith('_gripper'):
+            continue
+        if entry.get('homing_offset') not in (None, 0, 0.0):
+            raise ValueError(
+                f'calibration_file 含非零 homing_offset（{name}），不是标定探针')
+
+
 def parse_description(xml, robot_mode):
     """Require an uncalibrated real Robstride model with exactly 14/16 joints."""
     if robot_mode not in ('arms', 'arms_grippers'):
@@ -111,8 +133,9 @@ def parse_description(xml, robot_mode):
         if plugin not in ('bar_robstride/RobstrideSystem', 'lite_driver/LiteDriverSystem'):
             raise ValueError('calibration requires real raw Robstride hardware')
         params = _params(hardware)
-        if params.get('calibration_file', ''):
-            raise ValueError('raw hardware calibration_file must be empty')
+        calibration_file = params.get('calibration_file', '').strip()
+        if calibration_file:
+            _ensure_probe_calibration(calibration_file)
         bus = params.get('can_interface', '')
         if not bus:
             raise ValueError('raw hardware can_interface is missing')
